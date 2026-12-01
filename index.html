@@ -292,11 +292,11 @@ function st(l){
   return{paid,rem,label,next,ixp,k,due};
 }
 function sched(l){
-  const {amt,cov}=alloc(l);
+  const {amt,cov}=alloc(l),nd=(l.payments||[]).filter(p=>p.kind==='interes').length;
   return amt.map((a,i)=>{
     const need=Math.max(0,a-cov[i]),date=dueDate(l,i+1),ok=need<=0.5;
     const k=ok?'ok':(date<today()?'late':'pend');
-    return{n:i+1,date:ok?dueDate(l,i+1,false):date,amt:a,rest:need,k,part:ok?0:cov[i]};
+    return{n:i+1,date:ok?dueDate(l,i+1,false):date,amt:a,rest:need,k,part:ok?0:cov[i],def:!ok&&nd>0,orig:dueDate(l,i+1,false)};
   });
 }
 const CB={ok:['paid','Pagada'],late:['overdue','Vencida'],pend:['active','Pendiente']};
@@ -421,7 +421,7 @@ function hist(id){
     <div class="card k"><span>Total</span><b>${cop(l.totalAmount)}</b></div><div class="card k"><span>Saldo</span><b>${cop(s.rem)}</b></div></div>`;
   $('hnotes').innerHTML=l.notes?`<div class="card" style="margin:10px 0;background:#fffbeb">📝 <b>Notas</b><div style="white-space:pre-wrap;margin-top:4px">${esc(l.notes)}</div></div>`:'';
   $('hc').innerHTML=sched(l).map(c=>`<div class="card sp" style="margin-bottom:6px"><div><b>Cuota ${c.n}/${l.installments}</b> · ${c.date}
-    <div class="sm">${cop(c.k==='ok'?c.amt:c.rest)}${c.part?' · abonado '+cop(c.part):''}</div></div><span class="pill ${CB[c.k][0]}">${CB[c.k][1]}</span></div>`).join('');
+    <div class="sm">${cop(c.k==='ok'?c.amt:c.rest)}${c.part?' · abonado '+cop(c.part):''}${c.def?' · era '+c.orig:''}</div></div><div style="text-align:right">${c.def?'<span class="pill" style="background:#fef3c7;color:#92400e">Aplazada</span>'+' ':''}<span class="pill ${CB[c.k][0]}">${CB[c.k][1]}</span></div></div>`).join('');
   const ps=(l.payments||[]).slice().reverse();
   $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''} <span class="sm">${esc(p.method)}</span>
     <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div><button class="l" onclick="delPay('${l.id}','${p.id}')">🗑</button></div>`).join('')
@@ -471,7 +471,7 @@ function cal(){
   $('cdt').textContent=csel?'Cuotas del '+csel:'Selecciona un día';
   $('cl').innerHTML=it.length?it.map(({l,c})=>`<div class="card sp" style="margin-bottom:6px"><div><b>${esc(l.clientName)}</b>
     <div class="sm">Cuota ${c.n}/${l.installments} · ${cop(c.k==='ok'?c.amt:c.rest)}${l.notes?' · 📝 '+esc(l.notes):''}</div></div>
-    <div style="text-align:right"><span class="pill ${CB[c.k][0]}">${CB[c.k][1]}</span>
+    <div style="text-align:right">${c.def?'<span class="pill" style="background:#fef3c7;color:#92400e">Aplazada</span>'+' ':''}<span class="pill ${CB[c.k][0]}">${CB[c.k][1]}</span>
     ${c.k!=='ok'?`<div><button style="margin-top:4px;padding:5px 9px" onclick="close_('mCal');payModal('${l.id}')">Abonar</button></div>`:''}</div></div>`).join('')
     :'<p class="sm">No hay cuotas este día.</p>';
 }
@@ -638,7 +638,7 @@ function markMonth(k){wal().E.filter(e=>e.k===k&&!wd[e.id]).forEach(e=>{wd[e.id]
 
 /* ---------- Tarjeta PDF para el cliente ---------- */
 function pdfCard(l){
-  const rows=sched(l),s=st(l),W=360,RH=24,R0=200,H=R0+rows.length*RH+104,ops=[];
+  const rows=sched(l),s=st(l),W=360,RH=26,R0=200,H=R0+rows.length*RH+104,ops=[];
   const hex=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(' ');
   const clean=t=>String(t).replace(/[^\x20-\xFF]/g,'?').replace(/([\\()])/g,'\\$1');
   const tw=(t,z,b)=>[...String(t)].reduce((a,c)=>a+(/[0-9$]/.test(c)?.556:/[ .,:;\/]/.test(c)?.278:/[A-Z]/.test(c)?.68:.5),0)*z*(b?1.06:1);
@@ -659,9 +659,9 @@ function pdfCard(l){
   rows.forEach((r,i)=>{
     const y=R0+i*RH;if(i%2)box(16,y,328,RH,'#f8fafc');
     txt(r.n+'/'+l.installments,24,y+16,10,'#0f172a',1);
-    txt(fdate(r.date),84,y+16,10,'#334155');
+    txt(fdate(r.date),84,y+16,10,'#334155');if(r.def)txt('antes '+fdate(r.orig),84,y+24,6.5,'#94a3b8');
     txt(cop(r.k==='ok'?r.amt:r.rest),250,y+16,10,'#0f172a',1,'r');
-    const c=ST[r.k];box(262,y+5,74,15,c[1]);txt(c[0],299,y+16,8,c[2],1,'c');
+    const c=r.def&&r.k!=='late'?['Aplazada','#fef3c7','#92400e']:ST[r.k];box(262,y+5,74,15,c[1]);txt(c[0],299,y+16,8,c[2],1,'c');
   });
   const y=R0+rows.length*RH+24;
   box(16,y-14,328,1,'#cbd5e1');
