@@ -37,6 +37,8 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.cal>span{text-align:center;font-size:11px;color:var(--m)}
 .cd{background:#fff;color:var(--t);border:1px solid var(--b);padding:6px 0;min-height:44px;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px}
 .cd small{font-size:10px;font-weight:700}.cd.pend{background:#d1fae5}.cd.late{background:#fee2e2}.cd.ok{background:#f1f5f9}.cd.sel{outline:2px solid var(--n)}.cd.td{border-color:var(--g)}
+.tb{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}.tb th{color:var(--m);font-weight:600}
+.tb td,.tb th{padding:6px 3px;border-bottom:1px solid var(--b);text-align:right;vertical-align:middle}.tb td:first-child,.tb th:first-child{text-align:left}
 #alert{display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:12px;padding:10px;margin-bottom:10px;font-weight:600}
 </style></head><body>
 
@@ -45,8 +47,11 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
   <span class="sm" style="color:#cbd5e1"><i id="dot"></i> <span id="stx">Solo local</span></span>
   <button class="s" onclick="lockNow()" id="blk" style="display:none">🔒</button>
   <button class="s" onclick="open_('cfg')">⚙️</button>
+  <button class="s" onclick="openCli()">👥</button>
+  <button class="s" onclick="openWal()">💰</button>
   <button class="s" onclick="openCal()">📅</button>
   <button class="s" onclick="csv()">CSV</button>
+  <button class="s" onclick="openSim()">🧮 Opciones de pago</button>
   <button onclick="newLoan()">+ Préstamo</button>
 </header>
 
@@ -59,6 +64,10 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
     <div class="card k"><span>Capital recuperado</span><b id="k4">$0</b></div>
     <div class="card k"><span>Interés ganado</span><b id="k5">$0</b></div>
     <div class="card k"><span>Interés proyectado</span><b id="k6">$0</b></div>
+    <div class="card k" style="border-color:#059669"><span>Mi ganancia cobrada</span><b id="k7">$0</b></div>
+    <div class="card k" style="border-color:#059669"><span>Mi ganancia por cobrar</span><b id="k8">$0</b></div>
+    <div class="card k" style="border-color:#059669;cursor:pointer" onclick="openWal()"><span>Mi ganancia pendiente por retirar 👆</span><b id="k9">$0</b></div>
+    <div class="card k"><span>Préstamos realizados</span><b id="k10">0</b></div>
   </div>
   <div style="margin-top:12px"><input id="q" placeholder="Buscar cliente o teléfono…" oninput="render()"></div>
   <div class="tabs" id="tabs"></div>
@@ -76,12 +85,14 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
 <!-- Préstamo -->
 <div class="modal" id="mLoan"><div class="box">
   <h3 id="lt">Nuevo préstamo</h3><input type="hidden" id="lid">
-  <label>Cliente</label><input id="fn">
+  <label>Cliente</label><input id="fn" list="dlc" oninput="pickCli()" autocomplete="off"><datalist id="dlc"></datalist>
+  <p class="sm" id="fcn" style="margin:4px 0 0"></p>
   <label>Teléfono</label><input id="fp" inputmode="tel">
-  <div class="row"><div><label>Capital</label><input id="fa" type="number" min="0" oninput="calc()"></div>
+  <div class="row"><div><label>Capital</label><input id="fa" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoney(this);calc()"></div>
   <div><label>Interés mensual %</label><input id="fi" type="number" min="0" value="20" oninput="calc()"></div></div>
   <div class="row"><div><label>Cuotas</label><input id="fc" type="number" min="1" value="1" oninput="calc()"></div>
-  <div><label>Periodo de las cuotas</label><select id="ff" onchange="autoFirst();calc()"><option value="quincenal">Quincenal (cada 15 días)</option><option value="mensual" selected>Mensual (cada mes)</option><option value="personalizada">Fechas personalizadas</option></select></div></div>
+  <div><label>Periodo de las cuotas</label><select id="ff" onchange="autoFirst();calc()"><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="mensual" selected>Mensual</option></select></div></div>
+  <label>Mi ganancia (% del interés)</label><input id="fg" type="number" min="0" max="100" step="1" value="100" oninput="calc()">
   <label>Meses del préstamo (para el interés)</label><input id="fm" type="number" min="0.5" step="0.5" oninput="this.dataset.t=1;calc()">
   <label>Fecha de inicio del préstamo</label><input id="fd" type="date" onchange="autoFirst();calc()">
   <div id="fone"><label>📅 Fecha de la primera cuota (cualquier día)</label><input id="ffd" type="date" oninput="this.dataset.t=1;calc()"></div>
@@ -94,7 +105,9 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
 <!-- Abono -->
 <div class="modal" id="mPay"><div class="box">
   <h3>Registrar abono</h3><p class="sm" id="pinfo"></p><input type="hidden" id="pid">
-  <label>Monto</label><input id="pa" type="number" min="0">
+  <label>Tipo de pago</label><select id="pk" onchange="kindChange()"><option value="cuota">Abono de cuota</option><option value="interes">Solo interés (no paga la cuota)</option></select>
+  <p class="sm" id="pkh" style="display:none">Se registra el interés del periodo como ganancia, el capital no baja y la cuota se aplaza un periodo.</p>
+  <label>Monto</label><input id="pa" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoney(this)">
   <div class="row" style="margin-top:6px"><button class="l" onclick="fillPay(0)">Cuota</button><button class="l" onclick="fillPay(1)">Saldo total</button></div>
   <div class="row"><div><label>Fecha</label><input id="pd" type="date"></div>
   <div><label>Método</label><select id="pm"><option>Efectivo</option><option>Transferencia</option><option>Nequi</option><option>Daviplata</option></select></div></div>
@@ -132,6 +145,37 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
   <div class="row" style="margin-top:8px"><button onclick="setPin()">Guardar PIN</button><button class="d" onclick="setPin(true)">Quitar PIN</button></div>
 </div></div>
 
+<div class="modal" id="mSim"><div class="box">
+  <div class="sp"><h3 style="margin:0">🧮 Opciones de pago</h3><button class="l" onclick="close_('mSim')">✕</button></div>
+  <label>Capital</label><input id="sc" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoney(this);simRender()">
+  <label>Periodo de las cuotas</label>
+  <select id="sp" onchange="simRender()"><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="mensual" selected>Mensual</option></select>
+  <div id="sl" style="overflow-x:auto"></div>
+</div></div>
+<div class="modal" id="mCli"><div class="box">
+  <div class="sp"><h3 style="margin:0">👥 Clientes</h3><button class="l" onclick="close_('mCli')">✕</button></div>
+  <p class="sm" id="cln"></p>
+  <div class="row"><input id="clq" placeholder="Buscar cliente…" oninput="cliRender()"><button style="flex:0 0 auto" onclick="cliEdit()">+ Nuevo</button></div>
+  <div id="cll" style="margin-top:10px"></div>
+</div></div>
+<div class="modal" id="mCe"><div class="box">
+  <h3 id="cet">Nuevo cliente</h3><input type="hidden" id="cei">
+  <label>Nombre</label><input id="cen"><label>Teléfono</label><input id="cep" inputmode="tel">
+  <label>Notas</label><textarea id="ceo" rows="2"></textarea>
+  <div class="row" style="margin-top:12px"><button class="l" onclick="close_('mCe')">Cancelar</button><button onclick="cliSave()">Guardar</button></div>
+  <button class="d" id="ced" style="width:100%;margin-top:8px;display:none" onclick="cliDel()">Eliminar cliente</button>
+</div></div>
+<div class="modal" id="mWal"><div class="box">
+  <div class="sp"><h3 style="margin:0">💰 Mi ganancia</h3><button class="l" onclick="close_('mWal')">✕</button></div>
+  <div class="grid" id="wk" style="margin-top:10px"></div>
+  <h4 style="margin-bottom:2px">Control de retiros</h4>
+  <p class="sm" style="margin-top:0">Marca cada pago cuya ganancia ya retiraste. Toca los cuadros de arriba o el nombre de un mes para ver el detalle por cliente y cuota. Rojo: pendiente · Verde: retirado.</p>
+  <div id="wm"></div>
+</div></div>
+<div class="modal" id="mWd"><div class="box">
+  <div class="sp"><h3 id="wdt" style="margin:0"></h3><button class="l" onclick="close_('mWd')">✕</button></div>
+  <p class="sm" id="wds"></p><div id="wdl"></div>
+</div></div>
 <div class="modal" id="mConf"><div class="box">
   <h3 id="cft"></h3><p class="sm" id="cfm"></p>
   <div class="row" style="margin-top:12px"><button class="l" onclick="close_('mConf')">Cancelar</button><button class="d" id="cfy">Eliminar</button></div>
@@ -142,6 +186,15 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
 const $=id=>document.getElementById(id), LS=k=>localStorage.getItem(k), SV=(k,v)=>localStorage.setItem(k,v);
 const cop=n=>'$'+Math.round(n).toLocaleString('es-CO');
 const today=()=>new Date().toLocaleDateString('sv');
+const pp=l=>l.profitPct===''||l.profitPct==null?100:+l.profitPct;
+const num=v=>+String(v||'').replace(/\D/g,'')||0;
+const fmtNum=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+function fmtMoney(el){
+  const pos=el.selectionStart,before=el.value.slice(0,pos).replace(/\D/g,'').length;
+  el.value=fmtNum(num(el.value)).replace(/^0$/,'');
+  let c=0,i=0;for(;i<el.value.length&&c<before;i++)if(/\d/.test(el.value[i]))c++;
+  try{el.setSelectionRange(i,i)}catch(_){}
+}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const open_=id=>$(id).classList.add('on'), close_=id=>$(id).classList.remove('on');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -170,9 +223,12 @@ async function load(){
   try{
     status('wait','Sincronizando…');
     for(const id of dels())await api({action:'deleteLoan',id});localStorage.removeItem('cg_dels');
-    if(LS('cg_dirty')){for(const l of loans) await api({action:'saveLoan',loan:l}); localStorage.removeItem('cg_dirty')}
+    if(LS('cg_dirty')){for(const l of loans) await api({action:'saveLoan',loan:l}); await api({action:'setSetting',key:'wd',value:wd}); await api({action:'setSetting',key:'clients',value:clients}); localStorage.removeItem('cg_dirty')}
     const j=await api();
     loans=j.loans; keep();
+    if(j.settings.wd){try{wd=JSON.parse(j.settings.wd);keepWd()}catch(_){}}else if(Object.keys(wd).length)pushWd();
+    if(j.settings.clients){try{clients=JSON.parse(j.settings.clients);keepCli()}catch(_){}}else if(clients.length)pushCli();
+    ensureClients();
     if(j.settings.pinHash&&!pinHash){pinHash=j.settings.pinHash;SV('cg_pin',pinHash);initLock()}
     status('ok','Sincronizado'); render();
   }catch(e){status('err','Sin conexión')}
@@ -180,45 +236,71 @@ async function load(){
 
 /* ---------- Cálculos ---------- */
 const PD={diaria:1,semanal:7,quincenal:15};
+const QP={'q1-15':[1,15],'q15-30':[15,30],'q25-10':[10,25]};
+const isQ=f=>f==='quincenal'||/^q\d/.test(f);
+const FL=f=>({'q1-15':'Quincena 1-15','q15-30':'Quincena 15-30','q25-10':'Quincena 25-10',mensual:'Mensual',quincenal:'Quincena (cada 15 días)',personalizada:'Fechas personalizadas'})[f]||f;
+function nextQ(s,pat){            // siguiente día de pago de la quincena, estrictamente después de s
+  const [y0,m0,d0]=s.split('-').map(Number);
+  for(let k=0;k<3;k++){
+    const y=y0+Math.floor((m0-1+k)/12),m=(m0-1+k)%12,last=new Date(y,m+1,0).getDate();
+    for(const d of QP[pat]){const dd=Math.min(d,last);if(k>0||dd>d0)return y+'-'+String(m+1).padStart(2,'0')+'-'+String(dd).padStart(2,'0')}
+  }
+}
 function addP(s,f,n){
+  if(/^q\d/.test(f)){for(let i=0;i<n;i++)s=nextQ(s,f);return s}
   const d=new Date(s+'T12:00:00');
   if(f==='mensual'){const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()))}
   else d.setDate(d.getDate()+PD[f]*n);
   return d.toLocaleDateString('sv');
 }
-function dueDate(l,i){
-  if(l.frequency==='personalizada')return (l.dueDates||[])[i-1]||addP(l.startDate,'mensual',i);
-  return l.firstDue?addP(l.firstDue,l.frequency,i-1):addP(l.startDate,l.frequency,i);
+function dueDate(l,i,shift){
+  const k=shift===false?0:(l.payments||[]).filter(p=>p.kind==='interes').length;
+  const base=l.frequency==='personalizada'?((l.dueDates||[])[i-1]||addP(l.startDate,'mensual',i))
+    :(l.firstDue?addP(l.firstDue,l.frequency,i-1):addP(l.startDate,l.frequency,i));
+  return k?addP(base,l.frequency==='personalizada'?'mensual':l.frequency,k):base;
+}
+function alloc(l){
+  const n=l.installments,amt=Array.from({length:n},(_,i)=>Math.max(0,i===n-1?l.totalAmount-l.installmentAmount*(n-1):l.installmentAmount));
+  const cov=new Array(n).fill(0),map={};
+  (l.payments||[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(p=>{
+    const f=cov.findIndex((c,i)=>amt[i]-c>0.5);
+    if(p.kind==='interes'){map[p.id]={f,defer:true,tail:[]};return}
+    const rec=map[p.id]={f,tail:[]};if(f<0)return;
+    let a=Number(p.amount);
+    const x=Math.min(a,amt[f]-cov[f]);cov[f]+=x;a-=x;                       // primero la cuota actual
+    for(let j=n-1;j>f&&a>0.5;j--){const y=Math.min(a,amt[j]-cov[j]);if(y>0){cov[j]+=y;a-=y;rec.tail.push(j)}} // sobrante: desde la última hacia atrás
+  });
+  return{amt,cov,map};
 }
 function st(l){
-  const paid=(l.payments||[]).reduce((a,p)=>a+Number(p.amount),0), rem=Math.max(0,l.totalAmount-paid);
-  let label='active',next=null;
+  const ps=l.payments||[],io=ps.filter(p=>p.kind==='interes'),paid=ps.filter(p=>p.kind!=='interes').reduce((a,p)=>a+Number(p.amount),0),
+    ixp=io.reduce((a,p)=>a+Number(p.amount),0),k=io.length,rem=Math.max(0,l.totalAmount-paid);
+  let label='active',next=null,due=0;
   if(rem<=0) label='paid';
-  else{const n=Math.min(l.installments-1,Math.floor(paid/l.installmentAmount));next=dueDate(l,n+1);if(next<today())label='overdue'}
-  return{paid,rem,label,next};
+  else{const al=alloc(l),f=al.cov.findIndex((c,i)=>al.amt[i]-c>0.5),n=f<0?l.installments-1:f;due=Math.max(0,al.amt[n]-al.cov[n]);next=dueDate(l,n+1);if(next<today())label='overdue'}
+  return{paid,rem,label,next,ixp,k,due};
 }
 function sched(l){
-  const s=st(l);let cum=0;
-  return Array.from({length:l.installments},(_,i)=>{
-    const amt=Math.max(0,i===l.installments-1?l.totalAmount-l.installmentAmount*(l.installments-1):l.installmentAmount);
-    cum+=amt;const date=dueDate(l,i+1);
-    const k=s.paid>=cum-0.5?'ok':(date<today()?'late':'pend');
-    return{n:i+1,date,amt,k,part:k!=='ok'?Math.max(0,s.paid-(cum-amt)):0};
+  const {amt,cov}=alloc(l);
+  return amt.map((a,i)=>{
+    const need=Math.max(0,a-cov[i]),date=dueDate(l,i+1),ok=need<=0.5;
+    const k=ok?'ok':(date<today()?'late':'pend');
+    return{n:i+1,date:ok?dueDate(l,i+1,false):date,amt:a,rest:need,k,part:ok?0:cov[i]};
   });
 }
 const CB={ok:['paid','Pagada'],late:['overdue','Vencida'],pend:['active','Pendiente']};
 const LB={active:'Al día',overdue:'Vencido',paid:'Pagado'};
-const PL={diaria:'diarias',semanal:'semanales',quincenal:'quincenales',personalizada:'personalizadas',mensual:'mensuales'};
+const PL={diaria:'diarias',semanal:'semanales',quincenal:'quincenales','q1-15':'quincenales','q15-30':'quincenales','q25-10':'quincenales',personalizada:'personalizadas',mensual:'mensuales'};
 
 /* ---------- Render ---------- */
 function setFilter(f){filter=f;render()}
 function render(){
   const S=loans.map(l=>({l,s:st(l)}));
-  let ap=0,ac=0,pe=0,rc=0,ie=0,ip=0;
+  let ap=0,ac=0,pe=0,rc=0,ie=0,ip=0,ge=0,gp=0;
   S.forEach(({l,s})=>{if(s.label!=='paid'){ap+=l.principal;ac++;pe+=s.rem}
-    rc+=Math.min(s.paid,l.principal);const e=Math.max(0,s.paid-l.principal);ie+=e;ip+=(l.totalAmount-l.principal)-e});
+    const cov=Math.min(s.paid,l.totalAmount),e=l.totalAmount>0?cov*(l.totalAmount-l.principal)/l.totalAmount:0;rc+=cov-e;ie+=e;ip+=(l.totalAmount-l.principal)-e;ge+=e*pp(l)/100;gp+=((l.totalAmount-l.principal)-e)*pp(l)/100;ie+=s.ixp;ge+=s.ixp*pp(l)/100});
   $('k1').textContent=cop(ap);$('k2').textContent=ac;$('k3').textContent=cop(pe);
-  $('k4').textContent=cop(rc);$('k5').textContent=cop(ie);$('k6').textContent=cop(ip);
+  $('k4').textContent=cop(rc);$('k5').textContent=cop(ie);$('k6').textContent=cop(ip);$('k7').textContent=cop(ge);$('k8').textContent=cop(gp);const W=wal();$('k9').textContent=cop(W.pend);$('k10').textContent=loans.length;
   const cnt=f=>S.filter(x=>f==='all'||x.s.label===f).length, od=cnt('overdue');
   $('alert').style.display=od?'block':'none';$('alert').textContent=`⚠️ ${od} préstamo${od>1?'s':''} con pago vencido`;
   $('tabs').innerHTML=[['all','Todos'],['active','Al día'],['overdue','Vencidos'],['paid','Pagados']]
@@ -229,10 +311,10 @@ function render(){
   $('list').innerHTML=rows.length?rows.map(({l,s})=>`
     <div class="card" style="margin-bottom:10px">
       <div class="sp"><b>${esc(l.clientName)}</b><span class="pill ${s.label}">${LB[s.label]}</span></div>
-      <div class="sm">${esc(l.clientPhone)} · Inicio ${l.startDate}</div>
-      <div class="sm">${l.installments} cuota${l.installments>1?'s':''} ${PL[l.frequency]||l.frequency} de ${cop(l.installmentAmount)}</div>${l.notes?`<div class="sm" style="margin-top:4px">📝 ${esc(l.notes)}</div>`:''}
+      <div class="sm">${esc(l.clientPhone)} · Inicio ${l.startDate} · ${cntLoans(l.clientName)} préstamo${cntLoans(l.clientName)===1?'':'s'}</div>
+      <div class="sm">${l.installments} cuota${l.installments>1?'s':''} de ${cop(l.installmentAmount)} · ${FL(l.frequency)}</div>${l.notes?`<div class="sm" style="margin-top:4px">📝 ${esc(l.notes)}</div>`:''}
       <div class="bar"><i style="width:${Math.min(100,s.paid/l.totalAmount*100)}%"></i></div>
-      <div class="sp"><span>Saldo <b>${cop(s.rem)}</b> de ${cop(l.totalAmount)}</span><span class="sm">${s.next?'Próx. pago '+s.next:'Completado'}</span></div>
+      <div class="sp"><span>Saldo <b>${cop(s.rem)}</b> de ${cop(l.totalAmount)}</span><span class="sm">${s.next?'Próx. pago '+s.next:'Completado'}${s.k?' · ↻ '+s.k+' aplazada'+(s.k>1?'s':''):''}</span></div>
       <div class="row" style="margin-top:10px">
         ${s.label!=='paid'?`<button onclick="payModal('${l.id}')">Abonar</button>`:''}
         <button class="s" onclick="hist('${l.id}')">Historial</button>
@@ -246,13 +328,13 @@ function autoFirst(){
 }
 function autoMonths(n,f){
   if(f==='mensual')return n;
-  if(f==='quincenal')return n/2;
+  if(isQ(f))return n/2;
   const ds=[...$('fcd').querySelectorAll('input')].map(i=>i.value).filter(Boolean).sort();
   if(!ds.length)return n;
   return Math.max(1,Math.ceil((new Date(ds[ds.length-1])-new Date($('fd').value||today()))/864e5/30));
 }
 function calc(){
-  const p=+$('fa').value||0,r=+$('fi').value||0,n=Math.max(1,+$('fc').value||1),f=$('ff').value,cu=f==='personalizada';
+  const p=num($('fa').value),r=+$('fi').value||0,n=Math.max(1,+$('fc').value||1),f=$('ff').value,cu=f==='personalizada';
   $('fone').style.display=cu?'none':'';
   const box=$('fcd');box.style.display=cu?'':'none';
   if(cu&&box.children.length!==n+1){
@@ -262,36 +344,37 @@ function calc(){
   }
   if(!$('fm').dataset.t)$('fm').value=autoMonths(n,f);
   const mo=+$('fm').value||0,t=Math.round(p+p*r/100*mo);
-  $('fcalc').innerHTML=`Interés mensual: <b>${cop(p*r/100)}</b> × ${mo} mes${mo===1?'':'es'} = ${cop(t-p)}<br>Total a pagar: <b>${cop(t)}</b><br>${n} cuota${n>1?'s':''} ${PL[f]} de <b>${cop(Math.ceil(t/n))}</b>`;
+  $('fcalc').innerHTML=`Interés mensual: <b>${cop(p*r/100)}</b> × ${mo} mes${mo===1?'':'es'} = ${cop(t-p)}<br>Total a pagar: <b>${cop(t)}</b><br>Mi ganancia: <b>${cop((t-p)*(+$('fg').value||0)/100)}</b> (${+$('fg').value||0}% del interés)<br>${n} cuota${n>1?'s':''} ${PL[f]} de <b>${cop(Math.ceil(t/n))}</b>`;
 }
 function newLoan(){
   $('lt').textContent='Nuevo préstamo';
-  ['lid','fn','fp','fa','fo'].forEach(i=>$(i).value='');
-  $('fi').value=20;$('fc').value=1;$('ff').value='mensual';$('fd').value=today();$('ffd').dataset.t='';$('fm').dataset.t='';autoFirst();calc();open_('mLoan');
+  ['lid','fn','fp','fa','fo'].forEach(i=>$(i).value='');$('fcn').textContent='';
+  $('fi').value=20;$('fc').value=1;$('ff').value='mensual';$('fd').value=today();$('ffd').dataset.t='';$('fm').dataset.t='';$('fg').value=LS('cg_pp')||100;autoFirst();calc();open_('mLoan');
 }
 function editLoan(id){
   const l=loans.find(x=>x.id===id);close_('mHist');$('lt').textContent='Editar préstamo';
-  $('lid').value=l.id;$('fn').value=l.clientName;$('fp').value=l.clientPhone;$('fa').value=l.principal;
-  $('fi').value=l.interestRate;$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(l.frequency,l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';
+  $('lid').value=l.id;$('fn').value=l.clientName;$('fp').value=l.clientPhone;$('fa').value=fmtNum(l.principal);
+  $('fi').value=l.interestRate;$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(FL(l.frequency),l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';pickCli();
   $('ffd').value=l.firstDue||addP(l.startDate,l.frequency==='personalizada'?'mensual':l.frequency,1);$('ffd').dataset.t=1;
-  $('fm').dataset.t='';calc();if(l.frequency==='personalizada')[...$('fcd').querySelectorAll('input')].forEach((i,k)=>i.value=(l.dueDates||[])[k]||i.value);
+  $('fg').value=pp(l);$('fm').dataset.t='';calc();if(l.frequency==='personalizada')[...$('fcd').querySelectorAll('input')].forEach((i,k)=>i.value=(l.dueDates||[])[k]||i.value);
   const mo=l.principal>0&&l.interestRate>0?Math.round((l.totalAmount-l.principal)/(l.principal*l.interestRate/100)*100)/100:0;
   if(mo>0){$('fm').value=mo;if(Math.abs(mo-autoMonths(l.installments,l.frequency))>0.01)$('fm').dataset.t=1;calc()}
   open_('mLoan');
 }
 async function saveLoan(){
-  const name=$('fn').value.trim(),p=+$('fa').value,r=+$('fi').value,n=Math.max(1,+$('fc').value||1);
+  const name=$('fn').value.trim(),p=num($('fa').value),r=+$('fi').value,n=Math.max(1,+$('fc').value||1);
   if(!name||p<=0){toast('Completa el cliente y el capital');return}
   const f=$('ff').value;let dueDates=[],firstDue='';
   if(f==='personalizada'){dueDates=[...$('fcd').querySelectorAll('input')].map(i=>i.value);
     if(dueDates.some(x=>!x)){toast('Elige la fecha de todas las cuotas');return}dueDates.sort()}
   else firstDue=$('ffd').value||addP($('fd').value||today(),f,1);
   const mo=+$('fm').value;if(!(mo>0)){toast('Indica los meses del préstamo');return}
+  const g=+$('fg').value;if(!(g>=0&&g<=100)){toast('El % de ganancia debe estar entre 0 y 100');return}SV('cg_pp',g);SV('cg_ir',r);
   const old=loans.find(x=>x.id===$('lid').value), t=Math.round(p+p*r/100*mo);
   const loan={id:old?old.id:uid(),clientName:name,clientPhone:$('fp').value.trim(),principal:p,interestRate:r,totalAmount:t,
-    installments:n,installmentAmount:Math.ceil(t/n),frequency:f,firstDue,dueDates,startDate:$('fd').value||today(),
+    installments:n,installmentAmount:Math.ceil(t/n),frequency:f,firstDue,dueDates,profitPct:g,startDate:$('fd').value||today(),
     notes:$('fo').value.trim(),payments:old?old.payments:[],createdAt:old?old.createdAt:new Date().toISOString()};
-  old?Object.assign(old,loan):loans.push(loan);
+  old?Object.assign(old,loan):loans.push(loan);ensureClients();
   keep();render();close_('mLoan');toast('Préstamo guardado');await push({action:'saveLoan',loan});
 }
 function delLoan(id){
@@ -306,25 +389,30 @@ function delLoan(id){
 function payModal(id){
   const l=loans.find(x=>x.id===id),s=st(l);
   $('pid').value=id;$('pinfo').textContent=`${l.clientName} · Saldo ${cop(s.rem)}`;
-  $('pa').value=Math.min(l.installmentAmount,s.rem);$('pd').value=today();$('pn').value='';open_('mPay');
+  $('pa').value=fmtNum(Math.min(s.due||l.installmentAmount,s.rem));$('pd').value=today();$('pn').value='';$('pk').value='cuota';$('pkh').style.display='none';open_('mPay');
 }
-function fillPay(total){const l=loans.find(x=>x.id===$('pid').value),s=st(l);$('pa').value=total?s.rem:Math.min(l.installmentAmount,s.rem)}
+function kindChange(){
+  const l=loans.find(x=>x.id===$('pid').value),s=st(l),i=$('pk').value==='interes';
+  $('pkh').style.display=i?'':'none';
+  $('pa').value=fmtNum(i?l.principal*l.interestRate/100*(isQ(l.frequency)?.5:1):Math.min(s.due||l.installmentAmount,s.rem));
+}
+function fillPay(total){const l=loans.find(x=>x.id===$('pid').value),s=st(l);$('pa').value=fmtNum(total?s.rem:Math.min(s.due||l.installmentAmount,s.rem))}
 async function savePay(){
-  const l=loans.find(x=>x.id===$('pid').value),a=+$('pa').value;
+  const l=loans.find(x=>x.id===$('pid').value),a=num($('pa').value);
   if(a<=0){toast('El monto debe ser mayor a 0');return}
-  l.payments=[...(l.payments||[]),{id:uid(),amount:a,date:$('pd').value||today(),method:$('pm').value,note:$('pn').value.trim()}];
-  keep();render();close_('mPay');toast('Abono de '+cop(a)+' registrado');await push({action:'saveLoan',loan:l});
+  l.payments=[...(l.payments||[]),{id:uid(),amount:a,date:$('pd').value||today(),method:$('pm').value,note:$('pn').value.trim(),kind:$('pk').value==='interes'?'interes':'cuota'}];
+  keep();render();close_('mPay');toast($('pk').value==='interes'?'Interés de '+cop(a)+' registrado: cuota aplazada':'Abono de '+cop(a)+' registrado');await push({action:'saveLoan',loan:l});
 }
 function hist(id){
   const l=loans.find(x=>x.id===id),s=st(l);
-  $('hn').textContent=l.clientName;$('hs').textContent=`${l.clientPhone} · Inicio ${l.startDate} · Interés ${l.interestRate}% mensual (${cop(l.totalAmount-l.principal)})`;
+  $('hn').textContent=l.clientName;$('hs').textContent=`${l.clientPhone} · Inicio ${l.startDate} · Interés ${l.interestRate}% mensual (${cop(l.totalAmount-l.principal)}) · Mi ganancia ${pp(l)}% = ${cop((l.totalAmount-l.principal)*pp(l)/100)}`;
   $('hb').innerHTML=`<div class="grid"><div class="card k"><span>Capital</span><b>${cop(l.principal)}</b></div>
     <div class="card k"><span>Total</span><b>${cop(l.totalAmount)}</b></div><div class="card k"><span>Saldo</span><b>${cop(s.rem)}</b></div></div>`;
   $('hnotes').innerHTML=l.notes?`<div class="card" style="margin:10px 0;background:#fffbeb">📝 <b>Notas</b><div style="white-space:pre-wrap;margin-top:4px">${esc(l.notes)}</div></div>`:'';
   $('hc').innerHTML=sched(l).map(c=>`<div class="card sp" style="margin-bottom:6px"><div><b>Cuota ${c.n}/${l.installments}</b> · ${c.date}
-    <div class="sm">${cop(c.amt)}${c.part?' · abonado '+cop(c.part):''}</div></div><span class="pill ${CB[c.k][0]}">${CB[c.k][1]}</span></div>`).join('');
+    <div class="sm">${cop(c.k==='ok'?c.amt:c.rest)}${c.part?' · abonado '+cop(c.part):''}</div></div><span class="pill ${CB[c.k][0]}">${CB[c.k][1]}</span></div>`).join('');
   const ps=(l.payments||[]).slice().reverse();
-  $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> <span class="sm">${esc(p.method)}</span>
+  $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''} <span class="sm">${esc(p.method)}</span>
     <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div><button class="l" onclick="delPay('${l.id}','${p.id}')">🗑</button></div>`).join('')
     :'<p class="sm">Aún no hay abonos.</p>';
   $('hw').onclick=()=>wa(id);$('he').onclick=()=>editLoan(id);$('hd').onclick=()=>delLoan(id);open_('mHist');
@@ -338,15 +426,15 @@ function delPay(lid,pid){
 function wa(id){
   const l=loans.find(x=>x.id===id),s=st(l);let ph=l.clientPhone.replace(/\D/g,'');
   if(ph.length===10&&ph[0]==='3')ph='57'+ph;
-  const m=`Hola *${l.clientName}*, te comparto el resumen de tu préstamo:\n\n💰 Total: ${cop(l.totalAmount)}\n✅ Abonado: ${cop(s.paid)}\n⏳ Saldo: ${cop(s.rem)}\n📅 Cuota: ${cop(l.installmentAmount)}\n`+
+  const m=`Hola *${l.clientName}*, te comparto el resumen de tu préstamo:\n\n💰 Total: ${cop(l.totalAmount)}\n✅ Abonado: ${cop(s.paid)}\n⏳ Saldo: ${cop(s.rem)}\n📅 Cuota: ${cop(s.due||l.installmentAmount)}\n`+
     (s.next?`🗓️ Próximo pago: ${s.next}\n`:'🎉 ¡Préstamo pagado por completo!\n')+'\n¡Muchas gracias!';
   window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(m),'_blank');
 }
 function csv(){
   if(!loans.length){toast('No hay datos para exportar');return}
-  const h=['Cliente','Telefono','Inicio','Capital','Interes %','Total','Abonado','Saldo','Cuotas','Frecuencia','Estado'];
+  const h=['Cliente','Telefono','Inicio','Capital','Interes %','Total','Abonado','Saldo','Cuotas','Frecuencia','Estado','Ganancia %','Ganancia cobrada','Ganancia total'];
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
-  const rows=loans.map(l=>{const s=st(l);return[l.clientName,l.clientPhone,l.startDate,l.principal,l.interestRate,l.totalAmount,s.paid,s.rem,l.installments,l.frequency,LB[s.label]].map(q).join(',')});
+  const rows=loans.map(l=>{const s=st(l);return[l.clientName,l.clientPhone,l.startDate,l.principal,l.interestRate,l.totalAmount,s.paid,s.rem,l.installments,FL(l.frequency),LB[s.label],pp(l),Math.round(((l.totalAmount>0?Math.min(s.paid,l.totalAmount)*(l.totalAmount-l.principal)/l.totalAmount:0)+s.ixp)*pp(l)/100),Math.round((l.totalAmount-l.principal)*pp(l)/100)].map(q).join(',')});
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+[h.join(','),...rows].join('\n')],{type:'text/csv'}));
   a.download='Prestamos_'+today()+'.csv';a.click();
 }
@@ -371,11 +459,171 @@ function cal(){
   const it=csel?(map[csel]||[]):[];
   $('cdt').textContent=csel?'Cuotas del '+csel:'Selecciona un día';
   $('cl').innerHTML=it.length?it.map(({l,c})=>`<div class="card sp" style="margin-bottom:6px"><div><b>${esc(l.clientName)}</b>
-    <div class="sm">Cuota ${c.n}/${l.installments} · ${cop(c.amt)}${l.notes?' · 📝 '+esc(l.notes):''}</div></div>
+    <div class="sm">Cuota ${c.n}/${l.installments} · ${cop(c.k==='ok'?c.amt:c.rest)}${l.notes?' · 📝 '+esc(l.notes):''}</div></div>
     <div style="text-align:right"><span class="pill ${CB[c.k][0]}">${CB[c.k][1]}</span>
     ${c.k!=='ok'?`<div><button style="margin-top:4px;padding:5px 9px" onclick="close_('mCal');payModal('${l.id}')">Abonar</button></div>`:''}</div></div>`).join('')
     :'<p class="sm">No hay cuotas este día.</p>';
 }
+
+/* ---------- Simulador de opciones (1 a 20 cuotas) ---------- */
+function openSim(){
+  simRender();open_('mSim');
+}
+function simRender(){
+  const p=num($('sc').value),r=+(LS('cg_ir')||20),per=$('sp').value;
+  if(!p){$('sl').innerHTML='<p class="sm" style="margin-top:12px">Escribe el capital para ver las opciones de 1 a 20 cuotas.</p>';return}
+  const rows=Array.from({length:20},(_,i)=>{
+    const n=i+1,mo=isQ(per)?n/2:n,int=Math.round(p*r/100*mo),t=p+int;
+    const dur=per==='mensual'?(n===1?'1 mes':n+' meses'):(n===1?'1 quincena':n+' quincenas');
+    return `<tr><td><b>${n}</b><div class="sm">${dur}</div></td><td><b>${cop(Math.ceil(t/n))}</b></td>
+      <td>${cop(t)}</td>
+      <td><button style="padding:5px 9px" onclick="useSim(${n})">Usar</button></td></tr>`;
+  }).join('');
+  $('sl').innerHTML=`<table class="tb"><tr><th>Cuotas</th><th>Cuota</th><th>Total</th><th></th></tr>${rows}</table>`;
+}
+function useSim(n){
+  const p=num($('sc').value),r=LS('cg_ir')||20,per=$('sp').value;
+  close_('mSim');newLoan();
+  $('fa').value=fmtNum(p);$('fi').value=r;$('ff').value=per;$('fc').value=n;
+  $('ffd').dataset.t='';$('fm').dataset.t='';autoFirst();calc();
+}
+
+/* ---------- Clientes ---------- */
+let clients=JSON.parse(LS('cg_clients')||'[]');
+const nk=n=>String(n||'').trim().toLowerCase();
+const cntLoans=name=>loans.filter(x=>nk(x.clientName)===nk(name)).length;
+const keepCli=()=>SV('cg_clients',JSON.stringify(clients));
+const pushCli=()=>push({action:'setSetting',key:'clients',value:clients});
+function fillDL(){$('dlc').innerHTML=clients.map(c=>`<option value="${esc(c.name)}">`).join('')}
+function ensureClients(){            // todo cliente con préstamos queda guardado
+  let ch=false;
+  loans.forEach(l=>{
+    if(!nk(l.clientName))return;
+    const c=clients.find(x=>nk(x.name)===nk(l.clientName));
+    if(!c){clients.push({id:uid(),name:l.clientName.trim(),phone:l.clientPhone||'',notes:''});ch=true}
+    else if(!c.phone&&l.clientPhone){c.phone=l.clientPhone;ch=true}
+  });
+  fillDL();if(ch){keepCli();pushCli()}
+}
+function pickCli(){
+  const c=clients.find(x=>nk(x.name)===nk($('fn').value));
+  if(c&&!$('fp').value)$('fp').value=c.phone||'';
+  const n=c?cntLoans(c.name):0;
+  $('fcn').textContent=c?`Cliente guardado · ${n} préstamo${n===1?'':'s'} realizado${n===1?'':'s'}`:'';
+}
+function cliStats(c){
+  const L=loans.filter(x=>nk(x.clientName)===nk(c.name));let act=0,lent=0;
+  L.forEach(l=>{lent+=l.principal;if(st(l).label!=='paid')act++});
+  return{n:L.length,act,lent};
+}
+function openCli(){$('clq').value='';cliRender();open_('mCli')}
+function cliRender(){
+  const q=nk($('clq').value),list=clients.filter(c=>!q||nk(c.name+' '+c.phone).includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+  $('cln').textContent=`${clients.length} cliente${clients.length===1?'':'s'} · ${loans.length} préstamo${loans.length===1?'':'s'} realizado${loans.length===1?'':'s'} en total`;
+  $('cll').innerHTML=list.length?list.map(c=>{const t=cliStats(c);return `<div class="card" style="margin-bottom:8px">
+    <div class="sp"><b>${esc(c.name)}</b><span class="pill active">${t.n} préstamo${t.n===1?'':'s'}</span></div>
+    <div class="sm">${esc(c.phone)||'Sin teléfono'}${c.notes?' · 📝 '+esc(c.notes):''}</div>
+    <div class="sm">Activos ${t.act} · Prestado ${cop(t.lent)}</div>
+    <div class="row" style="margin-top:8px"><button style="padding:7px" onclick="cliLoan('${c.id}')">Nuevo préstamo</button><button class="s" style="padding:7px" onclick="cliEdit('${c.id}')">Editar</button></div></div>`}).join('')
+    :'<p class="sm">No hay clientes para mostrar.</p>';
+}
+function cliEdit(id){
+  const c=clients.find(x=>x.id===id),t=c?cliStats(c).n:0;
+  $('cet').textContent=c?'Editar cliente':'Nuevo cliente';$('cei').value=c?c.id:'';
+  $('cen').value=c?c.name:'';$('cep').value=c?c.phone:'';$('ceo').value=c?(c.notes||''):'';
+  $('ced').style.display=c&&!t?'':'none';open_('mCe');
+}
+async function cliSave(){
+  const id=$('cei').value,name=$('cen').value.trim(),phone=$('cep').value.trim(),notes=$('ceo').value.trim();
+  if(!name){toast('Escribe el nombre');return}
+  if(clients.find(x=>nk(x.name)===nk(name)&&x.id!==id)){toast('Ya existe un cliente con ese nombre');return}
+  const c=clients.find(x=>x.id===id);
+  if(c){
+    const old=c.name,chg=[];
+    loans.forEach(l=>{if(nk(l.clientName)===nk(old)&&(l.clientName!==name||l.clientPhone!==phone)){l.clientName=name;l.clientPhone=phone;chg.push(l)}});
+    Object.assign(c,{name,phone,notes});keep();
+    for(const l of chg)await push({action:'saveLoan',loan:l});
+  }else clients.push({id:uid(),name,phone,notes});
+  keepCli();fillDL();close_('mCe');cliRender();render();toast('Cliente guardado');pushCli();
+}
+function cliDel(){
+  const id=$('cei').value,c=clients.find(x=>x.id===id);if(!c)return;
+  ask('¿Eliminar a '+c.name+'?','Se quitará de tu lista de clientes. No tiene préstamos.',()=>{
+    clients=clients.filter(x=>x.id!==id);keepCli();fillDL();close_('mCe');cliRender();pushCli();
+  });
+}
+function cliLoan(id){
+  const c=clients.find(x=>x.id===id);close_('mCli');newLoan();
+  $('fn').value=c.name;$('fp').value=c.phone||'';pickCli();
+}
+
+/* ---------- Billetera de ganancias ---------- */
+let wd=JSON.parse(LS('cg_wd')||'{}');            // retiros marcados por pago: {idPago:{date}}
+const keepWd=()=>SV('cg_wd',JSON.stringify(wd));
+const pushWd=()=>push({action:'setSetting',key:'wd',value:wd});
+const mname=k=>new Date(k+'-15T12:00:00').toLocaleDateString('es-CO',{month:'long',year:'numeric'});
+function labelOf(l,al,p){            // de qué cuota viene cada pago
+  const r=al.map[p.id];if(!r)return '';
+  if(r.defer)return 'Solo interés · cuota '+(r.f<0?l.installments:r.f+1)+' aplazada';
+  if(r.f<0)return 'Pago adicional';
+  return 'Cuota '+(r.f+1)+'/'+l.installments+(r.tail.length?' · excedente a cuota '+r.tail.map(j=>j+1).join(', '):'');
+}
+function profitByMonth(){            // M = mi ganancia por mes, R = resto del interés (capital en curso), E = detalle por pago
+  const M={},R={},E=[];
+  loans.forEach(l=>{
+    const I=l.totalAmount-l.principal,g=pp(l)/100,al=alloc(l);let cum=0;
+    (l.payments||[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(p=>{
+      const k=p.date.slice(0,7);let ii;
+      if(p.kind==='interes')ii=Number(p.amount);
+      else{const T=l.totalAmount,a=Math.min(T,cum);cum+=Number(p.amount);const b=Math.min(T,cum);ii=T>0?(b-a)*I/T:0}
+      M[k]=(M[k]||0)+ii*g;R[k]=(R[k]||0)+ii*(1-g);
+      if(ii*g>0.5)E.push({id:p.id,k,date:p.date,name:l.clientName,lab:labelOf(l,al,p),g:ii*g});
+    });
+  });
+  return{M,R,E};
+}
+function wal(){
+  const P=profitByMonth(),E=P.E,sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+  const old=Object.keys(wd).filter(k=>/^\d{4}-\d{2}$/.test(k));   // migra marcas antiguas por mes
+  if(old.length){old.forEach(k=>{E.filter(e=>e.k===k).forEach(e=>{wd[e.id]={date:wd[k].date}});delete wd[k]});keepWd();pushWd()}
+  const gen=sum(P.M),ret=sum(P.R),w=E.filter(e=>wd[e.id]).reduce((a,e)=>a+e.g,0);
+  return{M:P.M,R:P.R,E,gen,ret,w,pend:Math.max(0,gen-w)};
+}
+function openWal(){walRender();open_('mWal')}
+function walRender(){
+  const W=wal(),byM={};W.E.forEach(e=>(byM[e.k]=byM[e.k]||[]).push(e));
+  const ks=Object.keys(byM).sort().reverse();
+  $('wk').innerHTML=[['Mi ganancia cobrada 👆',W.gen,'all'],['Ya retirado 👆',W.w,'done'],['Pendiente por retirar 👆',W.pend,'pend']]
+    .map(([t,v,k])=>`<div class="card k" style="cursor:pointer" onclick="wdDetail('${k}')"><span>${t}</span><b>${cop(v)}</b></div>`).join('');
+  $('wm').innerHTML=ks.length?ks.map(k=>{
+    const L=byM[k].sort((a,b)=>a.date<b.date?1:-1),tot=L.reduce((a,e)=>a+e.g,0),pen=L.filter(e=>!wd[e.id]).reduce((a,e)=>a+e.g,0);
+    return `<div style="margin-bottom:14px"><div class="sp" style="cursor:pointer" onclick="wdDetail('all','${k}')"><b style="text-transform:capitalize">${mname(k)} 👆</b><span class="sm">Pendiente <b>${cop(pen)}</b> de ${cop(tot)}</span></div>
+      ${L.map(e=>{const d=wd[e.id],c=d?['#d1fae5','#059669']:['#fee2e2','#dc2626'];
+        return `<div class="card" style="margin-top:6px;border:2px solid ${c[1]};background:${c[0]}">
+        <div class="sp"><b>${esc(e.name)}</b><b>${cop(e.g)}</b></div>
+        <div class="sm">${esc(e.lab)} · pago del ${e.date}</div>
+        <div class="sp" style="margin-top:6px"><span class="pill" style="background:${c[1]};color:#fff">${d?'Retirado '+d.date:'Pendiente'}</span>
+        <button style="padding:6px 10px;background:${c[1]}" onclick="toggleWd('${e.id}')">${d?'Desmarcar':'Marcar retirado'}</button></div></div>`}).join('')}
+      ${pen>0.5?`<button class="s" style="width:100%;margin-top:6px" onclick="markMonth('${k}')">Marcar todo el mes como retirado</button>`:''}</div>`}).join('')
+    :'<p class="sm">Aún no hay ganancia cobrada.</p>';
+}
+function wdDetail(type,month){       // detalle por cliente y cuota
+  const W=wal(),L=W.E.filter(e=>(!month||e.k===month)&&(type==='all'||(type==='done'?!!wd[e.id]:!wd[e.id])));
+  const tot=L.reduce((a,e)=>a+e.g,0),byC={};
+  L.forEach(e=>(byC[e.name]=byC[e.name]||[]).push(e));
+  $('wdt').textContent=type==='done'?'Ganancia retirada':type==='pend'?'Pendiente por retirar':(month?'Ganancia de '+mname(month):'Toda mi ganancia cobrada');
+  $('wds').innerHTML=`${L.length} pago${L.length===1?'':'s'} · Total <b>${cop(tot)}</b>`;
+  $('wdl').innerHTML=L.length?Object.keys(byC).sort().map(n=>{
+    const A=byC[n].sort((a,b)=>a.date<b.date?1:-1);
+    return `<div class="card" style="margin-bottom:8px"><div class="sp"><b>${esc(n)}</b><b>${cop(A.reduce((a,e)=>a+e.g,0))}</b></div>
+      ${A.map(e=>`<div class="sp" style="margin-top:6px;border-top:1px solid var(--b);padding-top:6px"><div><div>${esc(e.lab)}</div>
+      <div class="sm">Pago del ${e.date}${wd[e.id]?' · retirado el '+wd[e.id].date:' · pendiente'}</div></div>
+      <span style="font-weight:700;color:${wd[e.id]?'#059669':'#dc2626'}">${cop(e.g)}</span></div>`).join('')}</div>`}).join('')
+    :'<p class="sm">No hay movimientos para mostrar.</p>';
+  open_('mWd');
+}
+function toggleWd(id){if(wd[id])delete wd[id];else wd[id]={date:today()};keepWd();render();walRender();pushWd()}
+function markMonth(k){wal().E.filter(e=>e.k===k&&!wd[e.id]).forEach(e=>{wd[e.id]={date:today()}});keepWd();render();walRender();pushWd()}
 
 /* ---------- Configuración y PIN ---------- */
 function saveCfg(){
@@ -413,7 +661,7 @@ $('pad').innerHTML=[1,2,3,4,5,6,7,8,9,'',0,'<'].map(k=>k===''?'<span></span>':`<
 
 /* ---------- Inicio ---------- */
 $('cu').value=cfg.url;$('ct').value=cfg.token;
-initLock();render();
+ensureClients();initLock();render();
 if(!cfg.url){status('local','Solo local');setTimeout(()=>{if(!pinHash)open_('cfg')},400)}else load();
 setInterval(()=>{if(cfg.url&&!document.querySelector('.modal.on'))load()},30000);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
