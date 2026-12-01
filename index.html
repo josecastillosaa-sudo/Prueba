@@ -79,9 +79,10 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
   <label>Cliente</label><input id="fn">
   <label>Teléfono</label><input id="fp" inputmode="tel">
   <div class="row"><div><label>Capital</label><input id="fa" type="number" min="0" oninput="calc()"></div>
-  <div><label>Interés %</label><input id="fi" type="number" min="0" value="20" oninput="calc()"></div></div>
+  <div><label>Interés mensual %</label><input id="fi" type="number" min="0" value="20" oninput="calc()"></div></div>
   <div class="row"><div><label>Cuotas</label><input id="fc" type="number" min="1" value="1" oninput="calc()"></div>
   <div><label>Periodo de las cuotas</label><select id="ff" onchange="autoFirst();calc()"><option value="quincenal">Quincenal (cada 15 días)</option><option value="mensual" selected>Mensual (cada mes)</option><option value="personalizada">Fechas personalizadas</option></select></div></div>
+  <label>Meses del préstamo (para el interés)</label><input id="fm" type="number" min="0.5" step="0.5" oninput="this.dataset.t=1;calc()">
   <label>Fecha de inicio del préstamo</label><input id="fd" type="date" onchange="autoFirst();calc()">
   <div id="fone"><label>📅 Fecha de la primera cuota (cualquier día)</label><input id="ffd" type="date" oninput="this.dataset.t=1;calc()"></div>
   <div id="fcd"></div>
@@ -243,28 +244,39 @@ function autoFirst(){
   const e=$('ffd'),f=$('ff').value;
   if(!e.dataset.t)e.value=addP($('fd').value||today(),f==='personalizada'?'mensual':f,1);
 }
+function autoMonths(n,f){
+  if(f==='mensual')return n;
+  if(f==='quincenal')return n/2;
+  const ds=[...$('fcd').querySelectorAll('input')].map(i=>i.value).filter(Boolean).sort();
+  if(!ds.length)return n;
+  return Math.max(1,Math.ceil((new Date(ds[ds.length-1])-new Date($('fd').value||today()))/864e5/30));
+}
 function calc(){
-  const p=+$('fa').value||0,r=+$('fi').value||0,n=Math.max(1,+$('fc').value||1),t=Math.round(p*(1+r/100)),f=$('ff').value,cu=f==='personalizada';
+  const p=+$('fa').value||0,r=+$('fi').value||0,n=Math.max(1,+$('fc').value||1),f=$('ff').value,cu=f==='personalizada';
   $('fone').style.display=cu?'none':'';
   const box=$('fcd');box.style.display=cu?'':'none';
-  if(cu){
+  if(cu&&box.children.length!==n+1){
     const old=[...box.querySelectorAll('input')].map(i=>i.value);
     box.innerHTML='<label>📅 Fecha de cada cuota</label>'+Array.from({length:n},(_,i)=>
-      `<div class="row" style="align-items:center;margin-bottom:4px"><span class="sm" style="flex:0 0 62px">Cuota ${i+1}</span><input type="date" value="${old[i]||addP($('fd').value||today(),'mensual',i+1)}"></div>`).join('');
+      `<div class="row" style="align-items:center;margin-bottom:4px"><span class="sm" style="flex:0 0 62px">Cuota ${i+1}</span><input type="date" oninput="calc()" value="${old[i]||addP($('fd').value||today(),'mensual',i+1)}"></div>`).join('');
   }
-  $('fcalc').innerHTML=`Total a pagar: <b>${cop(t)}</b><br>Interés: ${cop(t-p)} · ${n} cuota${n>1?'s':''} ${PL[f]} de <b>${cop(Math.ceil(t/n))}</b>`;
+  if(!$('fm').dataset.t)$('fm').value=autoMonths(n,f);
+  const mo=+$('fm').value||0,t=Math.round(p+p*r/100*mo);
+  $('fcalc').innerHTML=`Interés mensual: <b>${cop(p*r/100)}</b> × ${mo} mes${mo===1?'':'es'} = ${cop(t-p)}<br>Total a pagar: <b>${cop(t)}</b><br>${n} cuota${n>1?'s':''} ${PL[f]} de <b>${cop(Math.ceil(t/n))}</b>`;
 }
 function newLoan(){
   $('lt').textContent='Nuevo préstamo';
   ['lid','fn','fp','fa','fo'].forEach(i=>$(i).value='');
-  $('fi').value=20;$('fc').value=1;$('ff').value='mensual';$('fd').value=today();$('ffd').dataset.t='';autoFirst();calc();open_('mLoan');
+  $('fi').value=20;$('fc').value=1;$('ff').value='mensual';$('fd').value=today();$('ffd').dataset.t='';$('fm').dataset.t='';autoFirst();calc();open_('mLoan');
 }
 function editLoan(id){
   const l=loans.find(x=>x.id===id);close_('mHist');$('lt').textContent='Editar préstamo';
   $('lid').value=l.id;$('fn').value=l.clientName;$('fp').value=l.clientPhone;$('fa').value=l.principal;
   $('fi').value=l.interestRate;$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(l.frequency,l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';
   $('ffd').value=l.firstDue||addP(l.startDate,l.frequency==='personalizada'?'mensual':l.frequency,1);$('ffd').dataset.t=1;
-  calc();if(l.frequency==='personalizada')[...$('fcd').querySelectorAll('input')].forEach((i,k)=>i.value=(l.dueDates||[])[k]||i.value);
+  $('fm').dataset.t='';calc();if(l.frequency==='personalizada')[...$('fcd').querySelectorAll('input')].forEach((i,k)=>i.value=(l.dueDates||[])[k]||i.value);
+  const mo=l.principal>0&&l.interestRate>0?Math.round((l.totalAmount-l.principal)/(l.principal*l.interestRate/100)*100)/100:0;
+  if(mo>0){$('fm').value=mo;if(Math.abs(mo-autoMonths(l.installments,l.frequency))>0.01)$('fm').dataset.t=1;calc()}
   open_('mLoan');
 }
 async function saveLoan(){
@@ -274,7 +286,8 @@ async function saveLoan(){
   if(f==='personalizada'){dueDates=[...$('fcd').querySelectorAll('input')].map(i=>i.value);
     if(dueDates.some(x=>!x)){toast('Elige la fecha de todas las cuotas');return}dueDates.sort()}
   else firstDue=$('ffd').value||addP($('fd').value||today(),f,1);
-  const old=loans.find(x=>x.id===$('lid').value), t=Math.round(p*(1+r/100));
+  const mo=+$('fm').value;if(!(mo>0)){toast('Indica los meses del préstamo');return}
+  const old=loans.find(x=>x.id===$('lid').value), t=Math.round(p+p*r/100*mo);
   const loan={id:old?old.id:uid(),clientName:name,clientPhone:$('fp').value.trim(),principal:p,interestRate:r,totalAmount:t,
     installments:n,installmentAmount:Math.ceil(t/n),frequency:f,firstDue,dueDates,startDate:$('fd').value||today(),
     notes:$('fo').value.trim(),payments:old?old.payments:[],createdAt:old?old.createdAt:new Date().toISOString()};
@@ -304,7 +317,7 @@ async function savePay(){
 }
 function hist(id){
   const l=loans.find(x=>x.id===id),s=st(l);
-  $('hn').textContent=l.clientName;$('hs').textContent=`${l.clientPhone} · Inicio ${l.startDate}`;
+  $('hn').textContent=l.clientName;$('hs').textContent=`${l.clientPhone} · Inicio ${l.startDate} · Interés ${l.interestRate}% mensual (${cop(l.totalAmount-l.principal)})`;
   $('hb').innerHTML=`<div class="grid"><div class="card k"><span>Capital</span><b>${cop(l.principal)}</b></div>
     <div class="card k"><span>Total</span><b>${cop(l.totalAmount)}</b></div><div class="card k"><span>Saldo</span><b>${cop(s.rem)}</b></div></div>`;
   $('hnotes').innerHTML=l.notes?`<div class="card" style="margin:10px 0;background:#fffbeb">📝 <b>Notas</b><div style="white-space:pre-wrap;margin-top:4px">${esc(l.notes)}</div></div>`:'';
