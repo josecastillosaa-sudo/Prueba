@@ -134,7 +134,7 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
   <div id="hnotes"></div><div class="sp"><h4 style="margin:12px 0 6px">Calendario de cuotas</h4><button class="s" id="hx" style="padding:7px 10px">📄 PDF</button></div><div id="hc"></div>
   <h4>Abonos</h4><div id="hp"></div>
   <div class="row" style="margin-top:12px;flex-wrap:wrap">
-    <button class="s" id="hw">WhatsApp</button><button class="s" id="he">Editar</button><button class="d" id="hd">Eliminar</button>
+    <button class="s" id="hw">📲 WhatsApp (PDF)</button><button class="s" id="he">Editar</button><button class="d" id="hd">Eliminar</button>
   </div>
 </div></div>
 
@@ -435,13 +435,6 @@ function delPay(lid,pid){
     keep();render();hist(lid);await push({action:'saveLoan',loan:l});
   });
 }
-function wa(id){
-  const l=loans.find(x=>x.id===id),s=st(l);let ph=l.clientPhone.replace(/\D/g,'');
-  if(ph.length===10&&ph[0]==='3')ph='57'+ph;
-  const m=`Hola *${l.clientName}*, te comparto el resumen de tu préstamo:\n\n💰 Total: ${cop(l.totalAmount)}\n✅ Abonado: ${cop(s.paid)}\n⏳ Saldo: ${cop(s.rem)}\n📅 Cuota: ${cop(s.due||l.installmentAmount)}\n`+
-    (s.next?`🗓️ Próximo pago: ${s.next}\n`:'🎉 ¡Préstamo pagado por completo!\n')+'\n¡Muchas gracias!';
-  window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(m),'_blank');
-}
 function csv(){
   if(!loans.length){toast('No hay datos para exportar');return}
   const h=['Cliente','Telefono','Inicio','Capital','Interes %','Total','Abonado','Saldo','Cuotas','Frecuencia','Estado','Ganancia %','Ganancia cobrada','Ganancia total'];
@@ -719,14 +712,23 @@ function pdfCard(l){
   pdf+='xref\n0 7\n0000000000 65535 f \n'+off.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
   return new Blob([Uint8Array.from(pdf,c=>c.charCodeAt(0))],{type:'application/pdf'});
 }
-async function exportPdf(id){
+async function sendPdf(id,toWa){
   const l=loans.find(x=>x.id===id),blob=pdfCard(l),name='Calendario_'+l.clientName.replace(/[^A-Za-z0-9]+/g,'_')+'.pdf';
+  const msg='Hola '+l.clientName+', te comparto tu calendario de pagos.';
   try{
     const file=new File([blob],name,{type:'application/pdf'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Calendario de pagos'});return}
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share(toWa?{files:[file],title:'Calendario de pagos',text:msg}:{files:[file],title:'Calendario de pagos'});return;
+    }
   }catch(e){if(e&&e.name==='AbortError')return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();toast('PDF descargado');
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();   // sin menú de compartir: se descarga
+  if(toWa){
+    let ph=l.clientPhone.replace(/\D/g,'');if(ph.length===10&&ph[0]==='3')ph='57'+ph;
+    setTimeout(()=>window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(msg),'_blank'),500);
+    toast('PDF descargado: adjúntalo en el chat de WhatsApp');
+  }else toast('PDF descargado');
 }
+const exportPdf=id=>sendPdf(id,false),wa=id=>sendPdf(id,true);
 
 /* ---------- Configuración y PIN ---------- */
 function saveCfg(){
