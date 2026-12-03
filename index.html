@@ -50,13 +50,15 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
 #kpis>.k:nth-child(8){background:#ffedd5;border-color:#fed7aa}
 #kpis>.k:nth-child(9){background:#ecfccb;border-color:#d9f99d}
 #kpis>.k:nth-child(10){background:#f1f5f9;border-color:#e2e8f0}
+body.locked>header,body.locked>main{visibility:hidden}
+#lock label{text-align:left;color:#94a3b8}
 #alert{display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:12px;padding:10px;margin-bottom:10px;font-weight:600}
-</style></head><body>
+</style></head><body class="locked">
 
 <header>
   <h1>CrediGestión Pro</h1>
   <span class="sm" style="color:#cbd5e1"><i id="dot"></i> <span id="stx">Solo local</span></span>
-  <button class="s" onclick="lockNow()" id="blk" style="display:none">🔒</button>
+  <button class="s" onclick="openProfile()" id="bpf">👤</button>
   <button class="s" onclick="open_('cfg')">⚙️</button>
   <button class="s" onclick="openCli()">👥</button>
   <button class="s" onclick="openWal()">💰</button>
@@ -86,12 +88,24 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
   <div id="list"></div>
 </main>
 
-<!-- Bloqueo -->
-<div class="modal" id="lock"><div class="box">
-  <div style="font-size:30px">🔒</div><h3>CrediGestión protegido</h3>
-  <div class="dots" id="ld"><span></span><span></span><span></span><span></span></div>
-  <p id="le" style="color:#f87171;min-height:18px;margin:8px 0"></p>
-  <div class="pad" id="pad"></div>
+<!-- Acceso -->
+<div class="modal on" id="lock"><div class="box">
+  <div style="font-size:30px">🔐</div><h3 id="at" style="margin:6px 0">CrediGestión</h3><p class="sm" id="as" style="color:#94a3b8"></p>
+  <div id="an" style="text-align:left;display:none"><label>Nombre completo</label><input id="aname" autocomplete="name"></div>
+  <div id="alu" style="text-align:left"><label>Usuario</label><input id="au" autocomplete="username" autocapitalize="none"></div>
+  <div id="alp" style="text-align:left"><label>Contraseña</label><input id="ap" type="password" autocomplete="current-password"></div>
+  <div id="ac" style="text-align:left;display:none"><label>Repetir contraseña</label><input id="ap2" type="password" autocomplete="new-password"></div>
+  <div id="acon" style="text-align:left;display:none"><label>Correo (para recuperar tu contraseña)</label><input id="aem" type="email" autocomplete="email">
+    <label>WhatsApp (ej. 3001234567)</label><input id="aph" inputmode="tel"></div>
+  <div id="ar1" style="text-align:left;display:none"><label>Enviar el código por</label>
+    <select id="ach"><option value="email">Correo</option><option value="whatsapp">WhatsApp</option></select>
+    <div id="acfg" style="display:none"><label>URL del script (termina en /exec)</label><input id="acu"><label>Token</label><input id="act" type="password"></div></div>
+  <div id="ar2" style="text-align:left;display:none"><label>Código recibido</label><input id="acd" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+    <label>Nueva contraseña</label><input id="anp" type="password" autocomplete="new-password"><label>Repetir nueva contraseña</label><input id="anp2" type="password" autocomplete="new-password"></div>
+  <label id="arem" style="display:flex;gap:8px;align-items:center;margin-top:10px;color:#cbd5e1"><input type="checkbox" id="ar" style="width:auto"> Mantener sesión en este dispositivo</label>
+  <p id="ae" style="color:#f87171;min-height:18px;margin:8px 0"></p>
+  <button id="ab" style="width:100%" onclick="authGo()">Ingresar</button>
+  <p style="margin:12px 0 0"><a href="#" id="alk" onclick="authLink();return false" style="color:#93c5fd;font-size:13px"></a></p>
 </div></div>
 
 <!-- Préstamo -->
@@ -152,9 +166,6 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
   <label>URL de Google Apps Script (termina en /exec)</label><input id="cu" placeholder="https://script.google.com/macros/s/…/exec">
   <label>Clave secreta (TOKEN)</label><input id="ct" type="password">
   <div class="row" style="margin-top:10px"><button onclick="saveCfg()">Guardar y sincronizar</button></div>
-  <hr style="margin:16px 0;border:0;border-top:1px solid var(--b)">
-  <label>PIN de 4 dígitos</label><input id="cp" type="password" inputmode="numeric" maxlength="4">
-  <div class="row" style="margin-top:8px"><button onclick="setPin()">Guardar PIN</button><button class="d" onclick="setPin(true)">Quitar PIN</button></div>
 </div></div>
 
 <div class="modal" id="mSim"><div class="box">
@@ -188,6 +199,32 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
   <div class="sp"><h3 id="wdt" style="margin:0"></h3><button class="l" onclick="close_('mWd')">✕</button></div>
   <p class="sm" id="wds"></p><div id="wdl"></div>
 </div></div>
+<div class="modal" id="mPf"><div class="box">
+  <div class="sp"><h3 style="margin:0">👤 Mi perfil</h3><button class="l" onclick="close_('mPf')">✕</button></div>
+  <p class="sm" id="pfi"></p>
+  <label>Nombre</label><input id="pfn">
+  <button style="width:100%;margin-top:8px" onclick="pfSaveName()">Guardar nombre</button>
+  <h4>Recuperación de contraseña</h4>
+  <p class="sm" id="pfs"></p>
+  <label>Correo</label><input id="pfe" type="email">
+  <label>WhatsApp (ej. 3001234567)</label><input id="pfp" inputmode="tel">
+  <label>Clave de WhatsApp (solo si tu servidor usa CallMeBot)</label><input id="pfk">
+  <div id="pfcc" style="display:none;margin-top:8px" class="card"><p class="sm" style="margin:0 0 6px">Para cambiar un contacto ya registrado, confirma con un código enviado al contacto actual.</p>
+    <div class="row"><select id="pfch"><option value="email">Por correo</option><option value="whatsapp">Por WhatsApp</option></select><button class="s" onclick="pfSendCode()">Enviar código</button></div>
+    <input id="pfcode" inputmode="numeric" maxlength="6" placeholder="Código de 6 dígitos" style="margin-top:6px"></div>
+  <button class="s" style="width:100%;margin-top:8px" onclick="pfContact()">Guardar contacto</button>
+  <h4>Cambiar contraseña</h4>
+  <input id="pfa" type="password" placeholder="Contraseña actual" autocomplete="current-password">
+  <input id="pfb" type="password" placeholder="Nueva contraseña (mínimo 6)" style="margin-top:6px" autocomplete="new-password">
+  <button class="s" style="width:100%;margin-top:8px" onclick="pfChangePw()">Cambiar contraseña</button>
+  <div id="pfadm" style="display:none"><h4>Usuarios (administrador)</h4><div id="pfu"></div>
+    <label>Crear usuario o cambiar su clave</label>
+    <input id="nn" placeholder="Nombre completo"><input id="nu" placeholder="Usuario" style="margin-top:6px" autocapitalize="none">
+    <input id="np" type="password" placeholder="Contraseña (mínimo 6)" style="margin-top:6px" autocomplete="new-password">
+    <input id="ne" type="email" placeholder="Correo del usuario (para recuperar clave)" style="margin-top:6px"><input id="nph" inputmode="tel" placeholder="WhatsApp del usuario (opcional)" style="margin-top:6px">
+    <button style="width:100%;margin-top:8px" onclick="admAdd()">Guardar usuario</button></div>
+  <button class="d" style="width:100%;margin-top:14px" onclick="logout()">Cerrar sesión</button>
+</div></div>
 <div class="modal" id="mConf"><div class="box">
   <h3 id="cft"></h3><p class="sm" id="cfm"></p>
   <div class="row" style="margin-top:12px"><button class="l" onclick="close_('mConf')">Cancelar</button><button class="d" id="cfy">Eliminar</button></div>
@@ -195,7 +232,10 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
 <div id="toast"></div>
 
 <script>
-const $=id=>document.getElementById(id), LS=k=>localStorage.getItem(k), SV=(k,v)=>localStorage.setItem(k,v);
+const $=id=>document.getElementById(id);
+let UP='';                                            // usuario con sesión iniciada
+const SCOPED=/^cg_(loans|dirty|dels|wd|clients|pp|ir)$/,kk=k=>SCOPED.test(k)?k+'@'+UP:k,SK=k=>k+'@'+UP;
+const LS=k=>localStorage.getItem(kk(k)), SV=(k,v)=>localStorage.setItem(kk(k),v);
 const cop=n=>'$'+Math.round(n).toLocaleString('es-CO');
 const today=()=>new Date().toLocaleDateString('sv');
 const pp=l=>l.profitPct===''||l.profitPct==null?100:+l.profitPct;
@@ -210,8 +250,8 @@ function fmtMoney(el){
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const open_=id=>$(id).classList.add('on'), close_=id=>$(id).classList.remove('on');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-let cfg={url:LS('cg_url')||'',token:LS('cg_token')||''}, loans=JSON.parse(LS('cg_loans')||'[]'),
-    filter='all', pinHash=LS('cg_pin'), unlocked=false, typed='';
+let cfg={url:LS('cg_url')||'',token:LS('cg_token')||''}, loans=[],
+    filter='all';
 const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)};
 const keep=()=>SV('cg_loans',JSON.stringify(loans));
 
@@ -219,7 +259,7 @@ const keep=()=>SV('cg_loans',JSON.stringify(loans));
 function status(k,m){$('dot').style.background={ok:'#10b981',wait:'#f59e0b',err:'#ef4444',local:'#94a3b8'}[k];$('stx').textContent=m}
 async function api(body){
   const r=body?await fetch(cfg.url,{method:'POST',body:JSON.stringify({token:cfg.token,...body})})
-              :await fetch(cfg.url+'?token='+encodeURIComponent(cfg.token));
+              :await fetch(cfg.url+'?token='+encodeURIComponent(cfg.token)+'&owner='+encodeURIComponent(UP)+(isLegacy()?'&legacy=1':''));
   const j=await r.json(); if(!j.ok) throw new Error(j.error||'error'); return j;
 }
 const dels=()=>JSON.parse(LS('cg_dels')||'[]');
@@ -231,17 +271,20 @@ async function push(body,onFail){
   catch(e){onFail&&onFail();SV('cg_dirty','1');status('err','Sin conexión');toast('Quedó guardado solo en este equipo')}
 }
 async function load(){
+  if(!UP)return;
   if(!cfg.url){status('local','Solo local');return}
   try{
     status('wait','Sincronizando…');
-    for(const id of dels())await api({action:'deleteLoan',id});localStorage.removeItem('cg_dels');
-    if(LS('cg_dirty')){for(const l of loans) await api({action:'saveLoan',loan:l}); await api({action:'setSetting',key:'wd',value:wd}); await api({action:'setSetting',key:'clients',value:clients}); localStorage.removeItem('cg_dirty')}
+    for(const id of dels())await api({action:'deleteLoan',id});localStorage.removeItem(kk('cg_dels'));
+    if(LS('cg_dirty')){for(const l of loans) await api({action:'saveLoan',loan:l}); await api({action:'setSetting',key:SK('wd'),value:wd}); await api({action:'setSetting',key:SK('clients'),value:clients}); localStorage.removeItem(kk('cg_dirty'))}
     const j=await api();
-    loans=j.loans; keep();
-    if(j.settings.wd){try{wd=JSON.parse(j.settings.wd);keepWd()}catch(_){}}else if(Object.keys(wd).length)pushWd();
-    if(j.settings.clients){try{clients=JSON.parse(j.settings.clients);keepCli()}catch(_){}}else if(clients.length)pushCli();
+    loans=j.loans;
+    for(const l of loans.filter(x=>!x.owner)){l.owner=UP;await api({action:'saveLoan',loan:l})}   // adopta préstamos antiguos sin dueño
+    keep();
+    const sv=k=>j.settings[SK(k)]!==undefined?j.settings[SK(k)]:(isLegacy()?j.settings[k]:undefined);
+    if(sv('wd')){try{wd=JSON.parse(sv('wd'));keepWd()}catch(_){}}else if(Object.keys(wd).length)pushWd();
+    if(sv('clients')){try{clients=JSON.parse(sv('clients'));keepCli()}catch(_){}}else if(clients.length)pushCli();
     ensureClients();
-    if(j.settings.pinHash&&!pinHash){pinHash=j.settings.pinHash;SV('cg_pin',pinHash);initLock()}
     status('ok','Sincronizado'); render();
   }catch(e){status('err','Sin conexión')}
 }
@@ -384,7 +427,7 @@ async function saveLoan(){
   const g=+$('fg').value;if(!(g>=0&&g<=100)){toast('El % de ganancia debe estar entre 0 y 100');return}SV('cg_pp',g);SV('cg_ir',r);
   const old=loans.find(x=>x.id===$('lid').value), t=Math.round(p+p*r/100*mo);
   const loan={id:old?old.id:uid(),clientName:name,clientPhone:$('fp').value.trim(),principal:p,interestRate:r,totalAmount:t,
-    installments:n,installmentAmount:Math.ceil(t/n),frequency:f,firstDue,dueDates,profitPct:g,startDate:$('fd').value||today(),
+    installments:n,installmentAmount:Math.ceil(t/n),frequency:f,firstDue,dueDates,profitPct:g,owner:UP,startDate:$('fd').value||today(),
     notes:$('fo').value.trim(),payments:old?old.payments:[],createdAt:old?old.createdAt:new Date().toISOString()};
   old?Object.assign(old,loan):loans.push(loan);ensureClients();
   keep();render();close_('mLoan');toast('Préstamo guardado');await push({action:'saveLoan',loan});
@@ -498,7 +541,7 @@ let clients=JSON.parse(LS('cg_clients')||'[]');
 const nk=n=>String(n||'').trim().toLowerCase();
 const cntLoans=name=>loans.filter(x=>nk(x.clientName)===nk(name)).length;
 const keepCli=()=>SV('cg_clients',JSON.stringify(clients));
-const pushCli=()=>push({action:'setSetting',key:'clients',value:clients});
+const pushCli=()=>push({action:'setSetting',key:SK('clients'),value:clients});
 function fillDL(){$('dlc').innerHTML=clients.map(c=>`<option value="${esc(c.name)}">`).join('')}
 function ensureClients(){            // todo cliente con préstamos queda guardado
   let ch=false;
@@ -565,7 +608,7 @@ function cliLoan(id){
 /* ---------- Billetera de ganancias ---------- */
 let wd=JSON.parse(LS('cg_wd')||'{}');            // retiros marcados por pago: {idPago:{date}}
 const keepWd=()=>SV('cg_wd',JSON.stringify(wd));
-const pushWd=()=>push({action:'setSetting',key:'wd',value:wd});
+const pushWd=()=>push({action:'setSetting',key:SK('wd'),value:wd});
 const mname=k=>new Date(k+'-15T12:00:00').toLocaleDateString('es-CO',{month:'long',year:'numeric'});
 function labelOf(l,al,p){            // de qué cuota viene cada pago
   const r=al.map[p.id];if(!r)return '';
@@ -740,44 +783,181 @@ async function sendPdf(id,toWa){
 }
 const wa=id=>sendPdf(id,true);
 
-/* ---------- Configuración y PIN ---------- */
+/* ---------- Configuración ---------- */
 function saveCfg(){
   cfg.url=$('cu').value.trim();cfg.token=$('ct').value.trim();SV('cg_url',cfg.url);SV('cg_token',cfg.token);
-  if(loans.length)SV('cg_dirty','1');close_('cfg');load();
+  if(loans.length)SV('cg_dirty','1');close_('cfg');load();syncContact();
 }
-async function sha(p){
-  try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(p+'::cg_salt'));
-    return 's_'+[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-  catch{return 'f_'+btoa(p+'::cg_salt')}
-}
-async function setPin(remove){
-  const p=$('cp').value;
-  if(!remove&&!/^\d{4}$/.test(p)){toast('El PIN debe tener 4 dígitos');return}
-  pinHash=remove?null:await sha(p);
-  remove?localStorage.removeItem('cg_pin'):SV('cg_pin',pinHash);
-  $('cp').value='';$('blk').style.display=pinHash?'':'none';unlocked=true;
-  toast(remove?'PIN desactivado':'PIN guardado');await push({action:'setSetting',key:'pinHash',value:pinHash||''});
-}
-function lockNow(){unlocked=false;initLock()}
-function initLock(){
-  $('blk').style.display=pinHash?'':'none';
-  if(pinHash&&!unlocked){typed='';dots();$('le').textContent='';open_('lock')}
-}
-function dots(){[...$('ld').children].forEach((d,i)=>d.className=i<typed.length?'f':'')}
-async function key(k){
-  if(k==='<'){typed=typed.slice(0,-1);dots();return}
-  if(typed.length>=4)return;typed+=k;dots();
-  if(typed.length===4){
-    if(await sha(typed)===pinHash){unlocked=true;close_('lock')}
-    else{$('le').textContent='PIN incorrecto';if(navigator.vibrate)navigator.vibrate(150);setTimeout(()=>{typed='';dots()},300)}
+/* ---------- Usuarios y sesión (almacenamiento local) ---------- */
+let users=JSON.parse(localStorage.getItem('cg_users')||'[]'),authMode='login',fails=0,lockUntil=0;
+const saveUsers=()=>localStorage.setItem('cg_users',JSON.stringify(users));
+const me=()=>users.find(x=>x.u===UP),isLegacy=()=>!!(me()||{}).legacy;
+function rndHex(n){const a=new Uint8Array(n);try{crypto.getRandomValues(a)}catch(_){for(let i=0;i<n;i++)a[i]=Math.random()*256}return [...a].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function hashPw(pw,salt){
+  try{
+    const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+    const b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:150000,hash:'SHA-256'},k,256);
+    return 'p_'+[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  }catch(_){                       // sin crypto.subtle (páginas http): hash simple
+    let h=5381;const t=salt+pw;for(let r=0;r<2000;r++)for(const c of t)h=((h<<5)+h+c.charCodeAt(0))|0;
+    return 'f_'+(h>>>0).toString(16);
   }
 }
-$('pad').innerHTML=[1,2,3,4,5,6,7,8,9,'',0,'<'].map(k=>k===''?'<span></span>':`<button onclick="key('${k}')">${k==='<'?'⌫':k}</button>`).join('');
+function authStart(){
+  document.body.classList.add('locked');
+  const s=localStorage.getItem('cg_sess')||sessionStorage.getItem('cg_sess');
+  if(s&&users.find(x=>x.u===s)){boot(s);return}
+  authMode=users.length?'login':'setup';authView();open_('lock');
+}
+let recUser='';
+const normPhone=v=>{let p=String(v||'').replace(/\D/g,'');if(p.length===10&&p[0]==='3')p='57'+p;return p};
+const okMail=v=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+const errMsg=c=>({unauthorized:'El token no es válido.',no_contact:'Ese usuario no tiene ese medio de contacto registrado en el servidor.',wait:'Espera un minuto antes de pedir otro código.',
+  bad_code:'Código incorrecto o vencido.',no_whatsapp_key:'Falta la clave de WhatsApp de ese usuario.',whatsapp_off:'El envío por WhatsApp no está activado en el servidor.',
+  bad_email:'El correo no es válido.',need_code:'Se necesita el código del contacto actual.',send_failed:'No se pudo enviar el mensaje.'})[c]||'No se pudo conectar con el servidor.';
+function authView(){
+  const m=authMode,setup=m==='setup',r1=m==='rec1',r2=m==='rec2',lg=m==='login',show=(id,v)=>{$(id).style.display=v?'':'none'};
+  $('at').textContent={setup:'Crear cuenta de administrador',login:'Iniciar sesión',rec1:'Recuperar contraseña',rec2:'Nueva contraseña'}[m];
+  $('as').textContent={setup:'Será el primer perfil y el único que podrá crear otros usuarios. La recuperación de contraseña funciona cuando configures la conexión (⚙️).',
+    login:'Ingresa con tu usuario y contraseña.',rec1:'Te enviaremos un código de verificación.',rec2:'Escribe el código y tu nueva contraseña.'}[m];
+  show('an',setup);show('ac',setup);show('acon',setup);show('alu',!r2);show('alp',lg||setup);show('ar1',r1);show('acfg',r1&&!cfg.url);show('ar2',r2);show('arem',lg);
+  $('ab').textContent={setup:'Crear cuenta y entrar',login:'Ingresar',rec1:'Enviar código',rec2:'Cambiar contraseña'}[m];
+  $('alk').textContent=lg?'¿Olvidaste tu contraseña?':(setup?'':'Volver al inicio de sesión');$('ae').style.color='#f87171';$('ae').textContent='';
+}
+function authLink(){authMode=authMode==='login'?'rec1':'login';authView()}
+async function authGo(){
+  if(authMode==='rec1')return recSend();
+  if(authMode==='rec2')return recDone();
+  const u=$('au').value.trim().toLowerCase(),p=$('ap').value,err=m=>{$('ae').style.color='#f87171';$('ae').textContent=m};
+  if(Date.now()<lockUntil)return err('Demasiados intentos. Espera '+Math.ceil((lockUntil-Date.now())/1000)+' segundos.');
+  if(authMode==='setup'){
+    const name=$('aname').value.trim(),em=$('aem').value.trim(),ph=normPhone($('aph').value);
+    if(!name)return err('Escribe tu nombre.');
+    if(!/^[a-z0-9._-]{3,20}$/.test(u))return err('Usuario: 3 a 20 letras, números, punto o guion.');
+    if(p.length<6)return err('La contraseña debe tener mínimo 6 caracteres.');
+    if(p!==$('ap2').value)return err('Las contraseñas no coinciden.');
+    if(!em&&!ph)return err('Escribe un correo o un WhatsApp: lo necesitas para recuperar tu contraseña.');
+    if(em&&!okMail(em))return err('El correo no es válido.');
+    if(ph&&ph.length<10)return err('El WhatsApp debe incluir el número completo.');
+    const salt=rndHex(16);
+    users.push({id:uid(),u,name,role:'admin',legacy:true,salt,hash:await hashPw(p,salt),email:em,phone:ph,cmKey:''});saveUsers();
+    ['cg_loans','cg_dirty','cg_dels','cg_wd','cg_clients','cg_pp','cg_ir'].forEach(k=>{   // datos de antes del login pasan a este usuario
+      const v=localStorage.getItem(k);if(v!==null){localStorage.setItem(k+'@'+u,v);localStorage.removeItem(k)}
+    });
+    return finishLogin(u);
+  }
+  const x=users.find(y=>y.u===u);
+  if(!x||await hashPw(p,x.salt)!==x.hash){
+    if(++fails>=5){lockUntil=Date.now()+30000;fails=0}
+    return err('Usuario o contraseña incorrectos.');
+  }
+  fails=0;finishLogin(u);
+}
+async function recSend(){
+  const u=$('au').value.trim().toLowerCase(),ch=$('ach').value,say=(m,c)=>{$('ae').style.color=c||'#f87171';$('ae').textContent=m};
+  if(!users.find(x=>x.u===u))return say('Ese usuario no existe en este dispositivo.');
+  if(!cfg.url){
+    const url=$('acu').value.trim(),tok=$('act').value.trim();
+    if(!url||!tok)return say('Escribe la URL y el token del script para poder enviar el código.');
+    cfg.url=url;cfg.token=tok;SV('cg_url',url);SV('cg_token',tok);
+  }
+  say('Enviando…','#cbd5e1');
+  try{
+    const r=await api({action:'requestCode',user:u,channel:ch});
+    recUser=u;authMode='rec2';authView();$('as').textContent='Enviamos un código a '+r.to+'. Vence en 10 minutos.';
+  }catch(e){say(errMsg(e.message))}
+}
+async function recDone(){
+  const code=$('acd').value.trim(),p=$('anp').value,x=users.find(y=>y.u===recUser),say=m=>{$('ae').style.color='#f87171';$('ae').textContent=m};
+  if(!/^\d{6}$/.test(code))return say('El código tiene 6 dígitos.');
+  if(p.length<6)return say('La contraseña debe tener mínimo 6 caracteres.');
+  if(p!==$('anp2').value)return say('Las contraseñas no coinciden.');
+  try{await api({action:'verifyCode',user:recUser,code})}catch(e){return say(errMsg(e.message))}
+  x.salt=rndHex(16);x.hash=await hashPw(p,x.salt);saveUsers();fails=0;lockUntil=0;
+  $('acd').value=$('anp').value=$('anp2').value='';authMode='login';authView();$('au').value=recUser;
+  $('as').textContent='Contraseña cambiada. Ya puedes ingresar.';
+}
+async function syncContact(x){      // registra el contacto del usuario en el servidor (una vez)
+  x=x||me();if(!x||x.cs||!cfg.url||!(x.email||x.phone))return;
+  try{await api({action:'setContact',user:x.u,email:x.email||'',phone:x.phone||'',cmKey:x.cmKey||''});x.cs=true;saveUsers()}catch(e){}
+}
+async function pfContact(){
+  const x=me(),em=$('pfe').value.trim(),ph=normPhone($('pfp').value),key=$('pfk').value.trim(),code=$('pfcode').value.trim();
+  if(!em&&!ph)return toast('Escribe un correo o un WhatsApp');
+  if(em&&!okMail(em))return toast('El correo no es válido');
+  if(ph&&ph.length<10)return toast('El WhatsApp debe incluir el número completo');
+  if(!cfg.url){x.email=em;x.phone=ph;x.cmKey=key;x.cs=false;saveUsers();return toast('Guardado en este equipo. Configura la conexión (⚙️) para activar la recuperación.')}
+  try{
+    await api({action:'setContact',user:UP,email:em,phone:ph,cmKey:key,code});
+    x.email=em;x.phone=ph;x.cmKey=key;x.cs=true;saveUsers();$('pfcode').value='';$('pfcc').style.display='none';$('pfs').textContent='✓ Registrado para recuperar la contraseña';toast('Contacto guardado');
+  }catch(e){
+    if(e.message==='need_code'){$('pfcc').style.display='';toast('Pide el código a tu contacto actual y escríbelo en el recuadro')}
+    else toast(errMsg(e.message));
+  }
+}
+async function pfSendCode(){
+  try{const r=await api({action:'requestCode',user:UP,channel:$('pfch').value});toast('Código enviado a '+r.to)}catch(e){toast(errMsg(e.message))}
+}
+function finishLogin(u){
+  localStorage.removeItem('cg_sess');sessionStorage.removeItem('cg_sess');
+  ($('ar').checked?localStorage:sessionStorage).setItem('cg_sess',u);
+  $('ap').value=$('ap2').value='';boot(u);
+}
+function boot(u){
+  UP=u;
+  loans=JSON.parse(LS('cg_loans')||'[]');wd=JSON.parse(LS('cg_wd')||'{}');clients=JSON.parse(LS('cg_clients')||'[]');filter='all';
+  $('bpf').textContent='👤 '+me().name.split(' ')[0];
+  document.body.classList.remove('locked');close_('lock');
+  ensureClients();render();load();syncContact();
+}
+function logout(){
+  localStorage.removeItem('cg_sess');sessionStorage.removeItem('cg_sess');
+  document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'));
+  UP='';loans=[];wd={};clients=[];$('q').value='';render();status('local','Solo local');
+  document.body.classList.add('locked');authMode='login';authView();$('au').value=$('ap').value='';open_('lock');
+}
+function openProfile(){
+  const x=me();$('pfi').textContent='Usuario: '+x.u+' · '+(x.role==='admin'?'Administrador':'Usuario');$('pfn').value=x.name;
+  $('pfe').value=x.email||'';$('pfp').value=x.phone||'';$('pfk').value=x.cmKey||'';$('pfcc').style.display='none';$('pfcode').value='';
+  $('pfs').textContent=x.cs?'✓ Registrado para recuperar la contraseña':'Aún no registrado en el servidor: configura la conexión (⚙️) y guarda tu contacto.';
+  $('pfa').value=$('pfb').value='';$('pfadm').style.display=x.role==='admin'?'':'none';admList();open_('mPf');
+}
+function pfSaveName(){
+  const n=$('pfn').value.trim();if(!n)return toast('Escribe tu nombre');
+  me().name=n;saveUsers();$('bpf').textContent='👤 '+n.split(' ')[0];admList();toast('Nombre guardado');
+}
+async function pfChangePw(){
+  const x=me(),a=$('pfa').value,b=$('pfb').value;
+  if(await hashPw(a,x.salt)!==x.hash)return toast('La contraseña actual no es correcta');
+  if(b.length<6)return toast('La nueva contraseña debe tener mínimo 6 caracteres');
+  x.salt=rndHex(16);x.hash=await hashPw(b,x.salt);saveUsers();$('pfa').value=$('pfb').value='';toast('Contraseña cambiada');
+}
+function admList(){
+  $('pfu').innerHTML=users.map(x=>`<div class="card sp" style="margin-bottom:6px"><div><b>${esc(x.name)}</b><div class="sm">@${esc(x.u)} · ${x.role==='admin'?'Administrador':'Usuario'}</div></div>
+    <div><button class="l" style="padding:6px 9px" onclick="admPick('${x.u}')">Clave</button>${x.u!==UP?` <button class="d" style="padding:6px 9px" onclick="admDel('${x.u}')">🗑</button>`:''}</div></div>`).join('');
+}
+function admPick(u){const x=users.find(y=>y.u===u);$('nn').value=x.name;$('nu').value=u;$('np').value='';$('np').focus();toast('Escribe la nueva contraseña y toca Guardar usuario')}
+async function admAdd(){
+  const name=$('nn').value.trim(),u=$('nu').value.trim().toLowerCase(),p=$('np').value;
+  if(!name)return toast('Escribe el nombre');
+  if(!/^[a-z0-9._-]{3,20}$/.test(u))return toast('Usuario: 3 a 20 letras, números, punto o guion');
+  if(p.length<6)return toast('La contraseña debe tener mínimo 6 caracteres');
+  const ex=users.find(x=>x.u===u),salt=rndHex(16),hash=await hashPw(p,salt);
+  const done=()=>{saveUsers();admList();$('nn').value=$('nu').value=$('np').value=''};
+  if(ex){ask('¿Cambiar la contraseña de '+ex.name+'?','Se reemplazará su contraseña actual.',()=>{ex.salt=salt;ex.hash=hash;done();toast('Contraseña actualizada')});return}
+  const em=$('ne').value.trim(),ph=normPhone($('nph').value);
+  if(em&&!okMail(em))return toast('El correo no es válido');
+  const nu={id:uid(),u,name,role:'user',salt,hash,email:em,phone:ph,cmKey:''};users.push(nu);done();$('ne').value=$('nph').value='';toast('Usuario creado');syncContact(nu);
+}
+function admDel(u){
+  const x=users.find(y=>y.u===u);
+  ask('¿Eliminar a '+x.name+'?','Ya no podrá entrar. Sus datos se conservan por si vuelves a crear ese usuario.',()=>{users=users.filter(y=>y.u!==u);saveUsers();admList()});
+}
 
 /* ---------- Inicio ---------- */
 $('cu').value=cfg.url;$('ct').value=cfg.token;
-ensureClients();initLock();render();
-if(!cfg.url){status('local','Solo local');setTimeout(()=>{if(!pinHash)open_('cfg')},400)}else load();
+$('lock').addEventListener('keydown',e=>{if(e.key==='Enter')authGo()});
+authStart();
 setInterval(()=>{if(cfg.url&&!document.querySelector('.modal.on'))load()},30000);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
