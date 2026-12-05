@@ -57,9 +57,9 @@ body.locked>header,body.locked>main{visibility:hidden}
 
 <header>
   <h1>CrediGestión Pro</h1>
-  <span class="sm" style="color:#cbd5e1;cursor:pointer" onclick="gRecon()"><i id="dot"></i> <span id="stx">Solo local</span></span>
+  <span class="sm" style="color:#cbd5e1"><i id="dot"></i> <span id="stx">Solo local</span></span>
   <button class="s" onclick="openProfile()" id="bpf">👤</button>
-  <button class="s" onclick="openCfg()">⚙️</button>
+  <button class="s" onclick="open_('cfg')">⚙️</button>
   <button class="s" onclick="openCli()">👥</button>
   <button class="s" onclick="openWal()">💰</button>
   <button class="s" onclick="openCal()">📅</button>
@@ -95,17 +95,16 @@ body.locked>header,body.locked>main{visibility:hidden}
   <div id="alu" style="text-align:left"><label>Usuario</label><input id="au" autocomplete="username" autocapitalize="none"></div>
   <div id="alp" style="text-align:left"><label>Contraseña</label><input id="ap" type="password" autocomplete="current-password"></div>
   <div id="ac" style="text-align:left;display:none"><label>Repetir contraseña</label><input id="ap2" type="password" autocomplete="new-password"></div>
-  <div id="acon" style="text-align:left;display:none"><label>Correo (para recuperar tu contraseña)</label><input id="aem" type="email" autocomplete="email">
-    <label>WhatsApp (ej. 3001234567)</label><input id="aph" inputmode="tel"></div>
-  <div id="ar1" style="text-align:left;display:none"><label>Enviar el código por</label>
-    <select id="ach" onchange="chgCh()"></select>
-    <div id="acfg" style="display:none"><label>URL del script (termina en /exec)</label><input id="acu"><label>Token</label><input id="act" type="password"></div></div>
-  <div id="ar2" style="text-align:left;display:none"><div id="acdw"><label>Código recibido</label><input id="acd" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
+  <div id="acon" style="text-align:left;display:none"><label>Correo (para recuperar tu contraseña)</label><input id="aem" type="email" autocomplete="email"></div>
+  <div id="ar1" style="text-align:left;display:none"><p class="sm" style="color:#94a3b8;margin:10px 0 0">Si aún no configuraste tu hoja en este equipo, escribe su conexión:</p>
+    <label>URL del script (termina en /exec)</label><input id="acu"><label>Token</label><input id="act" type="password"></div>
+  <div id="ar2" style="text-align:left;display:none"><label>Código recibido en tu correo</label><input id="acd" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
     <label>Nueva contraseña</label><input id="anp" type="password" autocomplete="new-password"><label>Repetir nueva contraseña</label><input id="anp2" type="password" autocomplete="new-password"></div>
   <label id="arem" style="display:flex;gap:8px;align-items:center;margin-top:10px;color:#cbd5e1"><input type="checkbox" id="ar" style="width:auto"> Mantener sesión en este dispositivo</label>
   <p id="ae" style="color:#f87171;min-height:18px;margin:8px 0"></p>
   <button id="ab" style="width:100%" onclick="authGo()">Ingresar</button>
-  <p style="margin:12px 0 0"><a href="#" id="alk" onclick="authLink();return false" style="color:#93c5fd;font-size:13px"></a></p>
+  <p style="margin:12px 0 0"><a href="#" id="alk" onclick="authLink(1);return false" style="color:#93c5fd;font-size:13px"></a></p>
+  <p style="margin:8px 0 0"><a href="#" id="alk2" onclick="authLink(2);return false" style="color:#93c5fd;font-size:13px"></a></p>
 </div></div>
 
 <!-- Préstamo -->
@@ -163,16 +162,9 @@ body.locked>header,body.locked>main{visibility:hidden}
 <!-- Configuración -->
 <div class="modal" id="cfg"><div class="box">
   <div class="sp"><h3 style="margin:0">Configuración</h3><button class="l" onclick="close_('cfg')">✕</button></div>
-  <h4 style="margin-bottom:4px">Conexión con Google</h4>
-  <p class="sm" id="gst" style="margin-top:0"></p>
-  <button id="gbtn" style="width:100%" onclick="gConnect()">Conectar con Google</button>
-  <button id="gdis" class="l" style="width:100%;display:none" onclick="gDisconnect()">Desconectar</button>
-  <details style="margin-top:16px"><summary class="sm">Opciones avanzadas</summary>
-    <label>Client ID de Google (se configura una sola vez)</label><input id="gcidf" placeholder="xxxx.apps.googleusercontent.com">
-    <label>URL de Google Apps Script (alternativa, termina en /exec)</label><input id="cu" placeholder="https://script.google.com/macros/s/…/exec">
-    <label>Clave secreta (TOKEN)</label><input id="ct" type="password">
-    <div class="row" style="margin-top:10px"><button onclick="saveCfg()">Guardar</button></div>
-  </details>
+  <label>URL de Google Apps Script (termina en /exec)</label><input id="cu" placeholder="https://script.google.com/macros/s/…/exec">
+  <label>Clave secreta (TOKEN)</label><input id="ct" type="password">
+  <div class="row" style="margin-top:10px"><button onclick="saveCfg()">Guardar y sincronizar</button></div>
 </div></div>
 
 <div class="modal" id="mSim"><div class="box">
@@ -211,25 +203,17 @@ body.locked>header,body.locked>main{visibility:hidden}
   <p class="sm" id="pfi"></p>
   <label>Nombre</label><input id="pfn">
   <button style="width:100%;margin-top:8px" onclick="pfSaveName()">Guardar nombre</button>
-  <h4>Recuperación de contraseña</h4>
-  <p class="sm" id="pfs"></p>
+  <h4>Correo para recuperar la contraseña</h4>
+  <p class="sm" id="pfs" style="margin-top:0"></p>
   <label>Correo</label><input id="pfe" type="email">
-  <label>WhatsApp (ej. 3001234567)</label><input id="pfp" inputmode="tel">
-  <label>Clave de WhatsApp (solo si tu servidor usa CallMeBot)</label><input id="pfk">
-  <div id="pfcc" style="display:none;margin-top:8px" class="card"><p class="sm" style="margin:0 0 6px">Para cambiar un contacto ya registrado, confirma con un código enviado al contacto actual.</p>
-    <div class="row"><select id="pfch"><option value="email">Por correo</option><option value="whatsapp">Por WhatsApp</option></select><button class="s" onclick="pfSendCode()">Enviar código</button></div>
+  <div id="pfcc" style="display:none;margin-top:8px" class="card"><p class="sm" style="margin:0 0 6px">Para cambiar un correo ya registrado, confirma con un código enviado al correo actual.</p>
+    <button class="s" style="width:100%" onclick="pfSendCode()">Enviar código al correo actual</button>
     <input id="pfcode" inputmode="numeric" maxlength="6" placeholder="Código de 6 dígitos" style="margin-top:6px"></div>
-  <button class="s" style="width:100%;margin-top:8px" onclick="pfContact()">Guardar contacto</button>
+  <button class="s" style="width:100%;margin-top:8px" onclick="pfContact()">Guardar correo</button>
   <h4>Cambiar contraseña</h4>
   <input id="pfa" type="password" placeholder="Contraseña actual" autocomplete="current-password">
   <input id="pfb" type="password" placeholder="Nueva contraseña (mínimo 6)" style="margin-top:6px" autocomplete="new-password">
   <button class="s" style="width:100%;margin-top:8px" onclick="pfChangePw()">Cambiar contraseña</button>
-  <div id="pfadm" style="display:none"><h4>Usuarios (administrador)</h4><div id="pfu"></div>
-    <label>Crear usuario o cambiar su clave</label>
-    <input id="nn" placeholder="Nombre completo"><input id="nu" placeholder="Usuario" style="margin-top:6px" autocapitalize="none">
-    <input id="np" type="password" placeholder="Contraseña (mínimo 6)" style="margin-top:6px" autocomplete="new-password">
-    <input id="ne" type="email" placeholder="Correo del usuario (para recuperar clave)" style="margin-top:6px"><input id="nph" inputmode="tel" placeholder="WhatsApp del usuario (opcional)" style="margin-top:6px">
-    <button style="width:100%;margin-top:8px" onclick="admAdd()">Guardar usuario</button></div>
   <button class="d" style="width:100%;margin-top:14px" onclick="logout()">Cerrar sesión</button>
 </div></div>
 <div class="modal" id="mConf"><div class="box">
@@ -241,7 +225,7 @@ body.locked>header,body.locked>main{visibility:hidden}
 <script>
 const $=id=>document.getElementById(id);
 let UP='';                                            // usuario con sesión iniciada
-const SCOPED=/^cg_(loans|dirty|dels|wd|clients|pp|ir)$/,kk=k=>SCOPED.test(k)?k+'@'+UP:k,SK=k=>k+'@'+UP;
+const SCOPED=/^cg_(loans|dirty|dels|wd|clients|pp|ir|url|token)$/,kk=k=>SCOPED.test(k)?k+'@'+UP:k,SK=k=>k+'@'+UP;
 const LS=k=>localStorage.getItem(kk(k)), SV=(k,v)=>localStorage.setItem(kk(k),v);
 const cop=n=>'$'+Math.round(n).toLocaleString('es-CO');
 const today=()=>new Date().toLocaleDateString('sv');
@@ -257,16 +241,15 @@ function fmtMoney(el){
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const open_=id=>$(id).classList.add('on'), close_=id=>$(id).classList.remove('on');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-let cfg={url:LS('cg_url')||'',token:LS('cg_token')||'',g:localStorage.getItem('cg_g')==='1'}, loans=[],
+let cfg={url:LS('cg_url')||'',token:LS('cg_token')||''}, loans=[],
     filter='all';
 const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)};
 const keep=()=>SV('cg_loans',JSON.stringify(loans));
 
 /* ---------- Google Sheets (Apps Script) ---------- */
 function status(k,m){$('dot').style.background={ok:'#10b981',wait:'#f59e0b',err:'#ef4444',local:'#94a3b8'}[k];$('stx').textContent=m}
-const syncOn=()=>!!(cfg.g||cfg.url);
-function api(body){return cfg.g?gApi(body):apiS(body)}
-async function apiS(body){
+const syncOn=()=>!!cfg.url;
+async function api(body){
   const r=body?await fetch(cfg.url,{method:'POST',body:JSON.stringify({token:cfg.token,...body})})
               :await fetch(cfg.url+'?token='+encodeURIComponent(cfg.token)+'&owner='+encodeURIComponent(UP)+(isLegacy()?'&legacy=1':''));
   const j=await r.json(); if(!j.ok) throw new Error(j.error||'error'); return j;
@@ -285,154 +268,17 @@ async function load(){
   try{
     status('wait','Sincronizando…');
     for(const id of dels())await api({action:'deleteLoan',id});localStorage.removeItem(kk('cg_dels'));
-    if(LS('cg_dirty')){if(cfg.g)await gApi({action:'saveLoans',loans});else for(const l of loans) await api({action:'saveLoan',loan:l}); await api({action:'setSetting',key:SK('wd'),value:wd}); await api({action:'setSetting',key:SK('clients'),value:clients}); localStorage.removeItem(kk('cg_dirty'))}
+    if(LS('cg_dirty')){for(const l of loans) await api({action:'saveLoan',loan:l}); await api({action:'setSetting',key:SK('wd'),value:wd}); await api({action:'setSetting',key:SK('clients'),value:clients}); localStorage.removeItem(kk('cg_dirty'))}
     const j=await api();
     loans=j.loans;
-    const un=loans.filter(x=>!x.owner);un.forEach(l=>l.owner=UP);   // adopta préstamos antiguos sin dueño
-    if(un.length){if(cfg.g)await gApi({action:'saveLoans',loans:un});else for(const l of un)await api({action:'saveLoan',loan:l})}
+    for(const l of loans.filter(x=>!x.owner)){l.owner=UP;await api({action:'saveLoan',loan:l})}   // adopta préstamos antiguos sin dueño
     keep();
     const sv=k=>j.settings[SK(k)]!==undefined?j.settings[SK(k)]:(isLegacy()?j.settings[k]:undefined);
     if(sv('wd')){try{wd=JSON.parse(sv('wd'));keepWd()}catch(_){}}else if(Object.keys(wd).length)pushWd();
     if(sv('clients')){try{clients=JSON.parse(sv('clients'));keepCli()}catch(_){}}else if(clients.length)pushCli();
     ensureClients();
     status('ok','Sincronizado'); render();
-  }catch(e){status('err',cfg.g&&/popup|reauth|access|interaction|login_required|no_client/.test(e.message)?'Toca aquí para reconectar con Google':'Sin conexión')}
-}
-
-/* ---------- Conexión con Google (sin scripts) ---------- */
-const GOOGLE_CLIENT_ID='';          // ← Client ID de Google (es público). Se puede pegar aquí o en ⚙️ > Opciones avanzadas.
-const gcid=()=>localStorage.getItem('cg_gcid')||GOOGLE_CLIENT_ID;
-const G_SCOPE='openid email https://www.googleapis.com/auth/drive.file',SHT='https://sheets.googleapis.com/v4/spreadsheets';
-const LOAN_COLS=['id','clientName','clientPhone','principal','interestRate','totalAmount','installments','installmentAmount','frequency','startDate','notes','payments','createdAt','updatedAt','firstDue','dueDates','profitPct','owner'];
-const LAST=String.fromCharCode(64+LOAN_COLS.length);
-let gTok=sessionStorage.getItem('cg_gt')||'',gExp=+(sessionStorage.getItem('cg_gx')||0),gSid='',gTab=0;
-function loadGsi(){return new Promise((res,rej)=>{
-  if(window.google&&google.accounts)return res();
-  const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>rej(new Error('offline'));document.head.appendChild(s);
-})}
-async function gAuth(scope,prompt,hint){          // abre la ventana de Google para iniciar sesión y autorizar
-  if(!gcid())throw new Error('no_client');
-  await loadGsi();
-  return new Promise((res,rej)=>{
-    google.accounts.oauth2.initTokenClient({client_id:gcid(),scope,login_hint:hint||undefined,
-      callback:r=>r.error?rej(new Error(r.error)):res(r),error_callback:e=>rej(new Error(e.type||'popup_closed'))}).requestAccessToken({prompt});
-  });
-}
-async function gToken(interactive){
-  if(gTok&&Date.now()<gExp-60000)return gTok;
-  const r=await gAuth(G_SCOPE,interactive?'select_account':'',localStorage.getItem('cg_gmail')||'');
-  gTok=r.access_token;gExp=Date.now()+(r.expires_in||3600)*1000;
-  sessionStorage.setItem('cg_gt',gTok);sessionStorage.setItem('cg_gx',gExp);return gTok;
-}
-async function gf(url,opt){
-  opt=opt||{};const t=await gToken(false);
-  const r=await fetch(url,{...opt,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json',...(opt.headers||{})}});
-  if(r.status===401){gTok='';sessionStorage.removeItem('cg_gt');throw new Error('reauth')}
-  if(!r.ok)throw new Error('g'+r.status);
-  return r.status===204?{}:r.json();
-}
-async function gSheet(){                          // busca la hoja "CrediGestión Pro" del usuario o la crea
-  if(gSid)return gSid;
-  gSid=localStorage.getItem('cg_gsid')||'';
-  if(gSid){try{await gf(`${SHT}/${gSid}?fields=spreadsheetId`);return gSid}catch(e){if(e.message!=='g404')throw e;gSid='';gTab=0}}
-  const q=encodeURIComponent("name='CrediGestión Pro' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false");
-  const f=await gf('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id)');
-  if(f.files&&f.files.length)gSid=f.files[0].id;
-  else{
-    const s=await gf(SHT,{method:'POST',body:JSON.stringify({properties:{title:'CrediGestión Pro'},sheets:[{properties:{title:'Prestamos'}},{properties:{title:'Config'}}]})});
-    gSid=s.spreadsheetId;
-    await gf(`${SHT}/${gSid}/values:batchUpdate`,{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:[{range:'Prestamos!A1',values:[LOAN_COLS]},{range:'Config!A1',values:[['key','value']]}]})});
-  }
-  localStorage.setItem('cg_gsid',gSid);return gSid;
-}
-async function gTabId(id){
-  if(gTab)return gTab;
-  const m=await gf(`${SHT}/${id}?fields=sheets.properties`);
-  gTab=m.sheets.find(s=>s.properties.title==='Prestamos').properties.sheetId;return gTab;
-}
-const rowToLoan=r=>{
-  const o={};LOAN_COLS.forEach((c,i)=>o[c]=r[i]===undefined?'':r[i]);
-  o.id=String(o.id);o.payments=o.payments?JSON.parse(o.payments):[];o.dueDates=o.dueDates?JSON.parse(o.dueDates):[];
-  ['principal','interestRate','totalAmount','installments','installmentAmount'].forEach(k=>o[k]=Number(o[k]));
-  if(o.profitPct!=='')o.profitPct=Number(o.profitPct);return o;
-};
-const loanToRow=l=>LOAN_COLS.map(c=>c==='payments'?JSON.stringify(l.payments||[]):c==='dueDates'?JSON.stringify(l.dueDates||[]):(l[c]===undefined||l[c]===null?'':l[c]));
-async function gApi(b){                           // misma interfaz que el script: lista, saveLoan, deleteLoan, setSetting, savePdf
-  const id=await gSheet();
-  if(!b){
-    const r=await gf(`${SHT}/${id}/values:batchGet?ranges=Prestamos!A2:${LAST}&ranges=Config!A2:B`);
-    const settings={};(r.valueRanges[1].values||[]).forEach(x=>settings[x[0]]=x[1]);
-    const loans=(r.valueRanges[0].values||[]).filter(x=>x[0]!==undefined&&x[0]!=='').map(rowToLoan).filter(l=>l.owner===UP||(isLegacy()&&!l.owner));
-    Object.keys(settings).forEach(k=>{if(!(k.endsWith('@'+UP)||(isLegacy()&&k.indexOf('@')<0)))delete settings[k]});
-    return{ok:true,loans,settings};
-  }
-  const ids=async()=>((await gf(`${SHT}/${id}/values/Prestamos!A2:A`)).values||[]).map(x=>String(x[0]));
-  if(b.action==='saveLoan'||b.action==='saveLoans'){
-    const list=(b.action==='saveLoan'?[b.loan]:b.loans).map(l=>({...l,updatedAt:new Date().toISOString(),createdAt:l.createdAt||new Date().toISOString()}));
-    const have=await ids(),upd=[],add=[];
-    list.forEach(l=>{const i=have.indexOf(String(l.id));if(i>=0)upd.push({range:`Prestamos!A${i+2}:${LAST}${i+2}`,values:[loanToRow(l)]});else add.push(loanToRow(l))});
-    if(upd.length)await gf(`${SHT}/${id}/values:batchUpdate`,{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:upd})});
-    if(add.length)await gf(`${SHT}/${id}/values/Prestamos!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,{method:'POST',body:JSON.stringify({values:add})});
-    return{ok:true};
-  }
-  if(b.action==='deleteLoan'){
-    const i=(await ids()).indexOf(String(b.id));
-    if(i>=0)await gf(`${SHT}/${id}:batchUpdate`,{method:'POST',body:JSON.stringify({requests:[{deleteDimension:{range:{sheetId:await gTabId(id),dimension:'ROWS',startIndex:i+1,endIndex:i+2}}}]})});
-    return{ok:true};
-  }
-  if(b.action==='setSetting'){
-    const keys=((await gf(`${SHT}/${id}/values/Config!A2:A`)).values||[]).map(x=>x[0]),i=keys.indexOf(b.key);
-    const val=typeof b.value==='string'?b.value:JSON.stringify(b.value);
-    if(i>=0)await gf(`${SHT}/${id}/values/Config!B${i+2}?valueInputOption=RAW`,{method:'PUT',body:JSON.stringify({values:[[val]]})});
-    else await gf(`${SHT}/${id}/values/Config!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,{method:'POST',body:JSON.stringify({values:[[b.key,val]]})});
-    return{ok:true};
-  }
-  if(b.action==='savePdf'){                       // sube el PDF a Drive y devuelve un enlace para el cliente
-    const t=await gToken(false),bd='cgb'+uid(),pdf=Uint8Array.from(atob(b.data),c=>c.charCodeAt(0));
-    const body=new Blob([`--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name:b.name,mimeType:'application/pdf'})}\r\n--${bd}\r\nContent-Type: application/pdf\r\n\r\n`,pdf,`\r\n--${bd}--`]);
-    const r=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink',{method:'POST',headers:{Authorization:'Bearer '+t,'Content-Type':'multipart/related; boundary='+bd},body});
-    if(!r.ok)throw new Error('g'+r.status);
-    const f=await r.json();
-    await gf(`https://www.googleapis.com/drive/v3/files/${f.id}/permissions`,{method:'POST',body:JSON.stringify({role:'reader',type:'anyone'})});
-    return{ok:true,url:f.webViewLink};
-  }
-  throw new Error('no_server');
-}
-const gErr=e=>({access_denied:'No diste el permiso en Google.',popup_closed:'Cerraste la ventana de Google.',popup_failed_to_open:'El navegador bloqueó la ventana de Google.',offline:'No hay conexión con Google.',
-  no_client:'Falta el Client ID de Google (⚙️ > Opciones avanzadas).',g403:'Google rechazó la solicitud: revisa que las APIs de Sheets y Drive estén activadas.',g404:'No se encontró la hoja en tu Drive.',reauth:'Hay que volver a conectar con Google.'})[e.message]||'No se pudo conectar con Google.';
-function gUi(){
-  const on=cfg.g,mail=localStorage.getItem('cg_gmail')||'';
-  $('gst').textContent=on?`✓ Conectado como ${mail}. Tus datos se guardan en tu Google Drive, en la hoja "CrediGestión Pro".`
-    :(gcid()?'Sin conectar. Toca el botón e inicia sesión con tu cuenta de Google.':'Falta el Client ID de Google. Se configura una sola vez en Opciones avanzadas.');
-  $('gbtn').style.display=on?'none':'';$('gdis').style.display=on?'':'none';
-}
-function openCfg(){gUi();$('gcidf').value=localStorage.getItem('cg_gcid')||'';open_('cfg')}
-async function gConnect(){
-  const cid=$('gcidf').value.trim();if(cid)localStorage.setItem('cg_gcid',cid);
-  if(!gcid())return toast(gErr(new Error('no_client')));
-  try{
-    $('gst').textContent='Abriendo Google…';
-    await gToken(true);
-    const u=await gf('https://www.googleapis.com/oauth2/v3/userinfo');
-    localStorage.setItem('cg_gmail',u.email||'');
-    gSid='';gTab=0;localStorage.removeItem('cg_gsid');await gSheet();
-    cfg.g=true;localStorage.setItem('cg_g','1');
-    if(loans.length)SV('cg_dirty','1');            // sube lo que ya tenías en este equipo
-    gUi();toast('Conectado como '+u.email);load();
-  }catch(e){gUi();toast(gErr(e))}
-}
-function gDisconnect(){
-  try{if(gTok&&window.google)google.accounts.oauth2.revoke(gTok)}catch(_){}
-  gTok='';gSid='';gTab=0;sessionStorage.removeItem('cg_gt');['cg_g','cg_gsid','cg_gmail'].forEach(k=>localStorage.removeItem(k));
-  cfg.g=false;gUi();status('local','Solo local');toast('Desconectado de Google. Tus datos siguen en este equipo.');
-}
-async function gRecon(){if(!cfg.g)return;try{await gToken(true);load()}catch(e){toast(gErr(e))}}
-async function gVerify(u){                         // confirma con Google que eres el dueño del correo del perfil
-  const x=users.find(y=>y.u===u);if(!x.email)throw new Error('no_email');
-  const r=await gAuth('openid email','select_account',x.email);
-  const info=await (await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+r.access_token}})).json();
-  if(String(info.email||'').toLowerCase()!==x.email.toLowerCase()||info.email_verified===false)throw new Error('mismatch');
-  try{google.accounts.oauth2.revoke(r.access_token)}catch(_){}
+  }catch(e){status('err','Sin conexión')}
 }
 
 /* ---------- Cálculos ---------- */
@@ -503,9 +349,7 @@ function render(){
   $('k1').textContent=cop(ap);$('k2').textContent=ac;$('k3').textContent=cop(pe);
   $('k4').textContent=cop(rc);$('k5').textContent=cop(ie);$('k6').textContent=cop(ip);$('k8').textContent=cop(gp);const W=wal();$('k7').textContent=cop(W.w);$('k9').textContent=cop(W.pend);$('k10').textContent=loans.length;
   const cnt=f=>S.filter(x=>f==='all'||x.s.label===f).length, od=cnt('overdue');
-  const hoy=S.filter(x=>x.s.label!=='paid'&&x.s.next===today()).length;
-  $('alert').style.display=(od||hoy)?'block':'none';
-  $('alert').textContent=[od?`⚠️ ${od} préstamo${od>1?'s':''} con pago vencido`:'',hoy?`📅 Hoy vencen ${hoy} cuota${hoy>1?'s':''}`:''].filter(Boolean).join(' · ');
+  $('alert').style.display=od?'block':'none';$('alert').textContent=`⚠️ ${od} préstamo${od>1?'s':''} con pago vencido`;
   $('tabs').innerHTML=[['all','Todos'],['active','Al día'],['overdue','Vencidos'],['paid','Pagados']]
     .map(([f,n])=>`<button class="${filter===f?'on':''}" onclick="setFilter('${f}')">${n} (${cnt(f)})</button>`).join('');
   const q=$('q').value.toLowerCase(), ord={overdue:0,active:1,paid:2};
@@ -933,14 +777,16 @@ const wa=id=>sendPdf(id,true);
 
 /* ---------- Configuración ---------- */
 function saveCfg(){
-  localStorage.setItem('cg_gcid',$('gcidf').value.trim());
   cfg.url=$('cu').value.trim();cfg.token=$('ct').value.trim();SV('cg_url',cfg.url);SV('cg_token',cfg.token);
   if(loans.length)SV('cg_dirty','1');close_('cfg');load();syncContact();
 }
 /* ---------- Usuarios y sesión (almacenamiento local) ---------- */
-let users=JSON.parse(localStorage.getItem('cg_users')||'[]'),authMode='login',fails=0,lockUntil=0;
+let users=JSON.parse(localStorage.getItem('cg_users')||'[]'),authMode='login',fails=0,lockUntil=0,recUser='';
 const saveUsers=()=>localStorage.setItem('cg_users',JSON.stringify(users));
 const me=()=>users.find(x=>x.u===UP),isLegacy=()=>!!(me()||{}).legacy;
+const okMail=v=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+const errMsg=c=>({unauthorized:'El token no es válido.',no_contact:'Ese usuario no tiene un correo registrado en el servidor.',wait:'Espera un minuto antes de pedir otro código.',
+  bad_code:'Código incorrecto o vencido.',bad_email:'El correo no es válido.',need_code:'Se necesita el código enviado al correo actual.',send_failed:'No se pudo enviar el correo.'})[c]||'No se pudo conectar con el servidor.';
 function rndHex(n){const a=new Uint8Array(n);try{crypto.getRandomValues(a)}catch(_){for(let i=0;i<n;i++)a[i]=Math.random()*256}return [...a].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function hashPw(pw,salt){
   try{
@@ -956,44 +802,36 @@ function authStart(){
   document.body.classList.add('locked');
   const s=localStorage.getItem('cg_sess')||sessionStorage.getItem('cg_sess');
   if(s&&users.find(x=>x.u===s)){boot(s);return}
-  authMode=users.length?'login':'setup';authView();open_('lock');
+  authMode=users.length?'login':'register';authView();open_('lock');
 }
-let recUser='';
-const normPhone=v=>{let p=String(v||'').replace(/\D/g,'');if(p.length===10&&p[0]==='3')p='57'+p;return p};
-const okMail=v=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
-const errMsg=c=>({unauthorized:'El token no es válido.',no_contact:'Ese usuario no tiene ese medio de contacto registrado en el servidor.',wait:'Espera un minuto antes de pedir otro código.',
-  bad_code:'Código incorrecto o vencido.',no_whatsapp_key:'Falta la clave de WhatsApp de ese usuario.',whatsapp_off:'El envío por WhatsApp no está activado en el servidor.',
-  bad_email:'El correo no es válido.',need_code:'Se necesita el código del contacto actual.',send_failed:'No se pudo enviar el mensaje.'})[c]||'No se pudo conectar con el servidor.';
-function chgCh(){$('acfg').style.display=(!cfg.url&&$('ach').value!=='google')?'':'none'}
 function authView(){
-  const m=authMode,setup=m==='setup',r1=m==='rec1',r2=m==='rec2',r3=m==='rec3',lg=m==='login',show=(id,v)=>{$(id).style.display=v?'':'none'};
-  $('at').textContent={setup:'Crear cuenta de administrador',login:'Iniciar sesión',rec1:'Recuperar contraseña',rec2:'Nueva contraseña',rec3:'Nueva contraseña'}[m];
-  $('as').textContent={setup:'Será el primer perfil y el único que podrá crear otros usuarios. Usa un correo de Google para poder recuperar tu contraseña.',login:'Ingresa con tu usuario y contraseña.',
-    rec1:'Elige cómo verificar que eres tú.',rec2:'Escribe el código y tu nueva contraseña.',rec3:'Verificamos tu cuenta de Google. Escribe tu nueva contraseña.'}[m];
-  if(r1)$('ach').innerHTML=(gcid()?'<option value="google">Cuenta de Google</option>':'')+'<option value="email">Correo (código)</option><option value="whatsapp">WhatsApp (código)</option>';
-  show('an',setup);show('ac',setup);show('acon',setup);show('alu',!r2&&!r3);show('alp',lg||setup);show('ar1',r1);show('ar2',r2||r3);show('acdw',r2);show('arem',lg);
-  if(r1)chgCh();else show('acfg',false);
-  $('ab').textContent={setup:'Crear cuenta y entrar',login:'Ingresar',rec1:'Continuar',rec2:'Cambiar contraseña',rec3:'Cambiar contraseña'}[m];
-  $('alk').textContent=lg?'¿Olvidaste tu contraseña?':(setup?'':'Volver al inicio de sesión');$('ae').style.color='#f87171';$('ae').textContent='';
+  const m=authMode,reg=m==='register',r1=m==='rec1',r2=m==='rec2',lg=m==='login',show=(id,v)=>{$(id).style.display=v?'':'none'};
+  $('at').textContent={register:'Crear cuenta',login:'Iniciar sesión',rec1:'Recuperar contraseña',rec2:'Nueva contraseña'}[m];
+  $('as').textContent={register:'Crea tu usuario. Tus datos se guardan aparte de los de otros usuarios.',login:'Ingresa con tu usuario y contraseña.',
+    rec1:'Te enviaremos un código de verificación a tu correo.',rec2:'Escribe el código y tu nueva contraseña.'}[m];
+  show('an',reg);show('ac',reg);show('acon',reg);show('alu',!r2);show('alp',lg||reg);show('ar1',r1);show('ar2',r2);show('arem',lg||reg);
+  $('ab').textContent={register:'Crear cuenta y entrar',login:'Ingresar',rec1:'Enviar código',rec2:'Cambiar contraseña'}[m];
+  $('alk').textContent=lg?'¿Olvidaste tu contraseña?':(reg?'Ya tengo cuenta: iniciar sesión':'Volver al inicio de sesión');
+  show('alk2',lg);$('alk2').textContent='Crear una cuenta';$('ae').style.color='#f87171';$('ae').textContent='';
 }
-function authLink(){authMode=authMode==='login'?'rec1':'login';authView()}
+function authLink(w){authMode=w===2?'register':(authMode==='login'?'rec1':'login');authView()}
 async function authGo(){
   if(authMode==='rec1')return recSend();
-  if(authMode==='rec2'||authMode==='rec3')return recDone();
+  if(authMode==='rec2')return recDone();
   const u=$('au').value.trim().toLowerCase(),p=$('ap').value,err=m=>{$('ae').style.color='#f87171';$('ae').textContent=m};
   if(Date.now()<lockUntil)return err('Demasiados intentos. Espera '+Math.ceil((lockUntil-Date.now())/1000)+' segundos.');
-  if(authMode==='setup'){
-    const name=$('aname').value.trim(),em=$('aem').value.trim(),ph=normPhone($('aph').value);
+  if(authMode==='register'){
+    const name=$('aname').value.trim(),em=$('aem').value.trim();
     if(!name)return err('Escribe tu nombre.');
-    if(!/^[a-z0-9._-]{3,20}$/.test(u))return err('Usuario: 3 a 20 letras, números, punto o guion.');
+    if(!/^[a-z0-9._-]{3,20}$/.test(u))return err('Usuario: 3 a 20 letras minúsculas, números, punto o guion.');
+    if(users.find(x=>x.u===u))return err('Ese usuario ya existe. Elige otro.');
     if(p.length<6)return err('La contraseña debe tener mínimo 6 caracteres.');
     if(p!==$('ap2').value)return err('Las contraseñas no coinciden.');
-    if(!em&&!ph)return err('Escribe un correo o un WhatsApp: lo necesitas para recuperar tu contraseña.');
-    if(em&&!okMail(em))return err('El correo no es válido.');
-    if(ph&&ph.length<10)return err('El WhatsApp debe incluir el número completo.');
-    const salt=rndHex(16);
-    users.push({id:uid(),u,name,role:'admin',legacy:true,salt,hash:await hashPw(p,salt),email:em,phone:ph,cmKey:''});saveUsers();
-    ['cg_loans','cg_dirty','cg_dels','cg_wd','cg_clients','cg_pp','cg_ir'].forEach(k=>{   // datos de antes del login pasan a este usuario
+    if(!em)return err('Escribe tu correo: lo necesitas para recuperar tu contraseña.');
+    if(!okMail(em))return err('El correo no es válido.');
+    const first=!users.length,salt=rndHex(16);
+    users.push({id:uid(),u,name,salt,hash:await hashPw(p,salt),email:em,...(first?{legacy:true}:{})});saveUsers();
+    if(first)['cg_loans','cg_dirty','cg_dels','cg_wd','cg_clients','cg_pp','cg_ir','cg_url','cg_token'].forEach(k=>{   // datos de antes del login pasan al primer usuario
       const v=localStorage.getItem(k);if(v!==null){localStorage.setItem(k+'@'+u,v);localStorage.removeItem(k)}
     });
     return finishLogin(u);
@@ -1006,55 +844,29 @@ async function authGo(){
   fails=0;finishLogin(u);
 }
 async function recSend(){
-  const u=$('au').value.trim().toLowerCase(),ch=$('ach').value,say=(m,c)=>{$('ae').style.color=c||'#f87171';$('ae').textContent=m};
+  const u=$('au').value.trim().toLowerCase(),say=(m,c)=>{$('ae').style.color=c||'#f87171';$('ae').textContent=m};
   if(!users.find(x=>x.u===u))return say('Ese usuario no existe en este dispositivo.');
-  if(ch==='google'){
-    say('Abriendo Google…','#cbd5e1');
-    try{await gVerify(u);recUser=u;authMode='rec3';authView()}
-    catch(e){say(e.message==='mismatch'?'Esa cuenta de Google no coincide con el correo del perfil.':e.message==='no_email'?'Este perfil no tiene correo registrado.':gErr(e))}
-    return;
+  let url=localStorage.getItem('cg_url@'+u)||'',tok=localStorage.getItem('cg_token@'+u)||'';
+  if(!url){
+    url=$('acu').value.trim();tok=$('act').value.trim();
+    if(!url||!tok)return say('Escribe la URL y el token de tu script para poder enviar el código.');
+    localStorage.setItem('cg_url@'+u,url);localStorage.setItem('cg_token@'+u,tok);
   }
-  if(!cfg.url){
-    const url=$('acu').value.trim(),tok=$('act').value.trim();
-    if(!url||!tok)return say('Escribe la URL y el token del script para poder enviar el código.');
-    cfg.url=url;cfg.token=tok;SV('cg_url',url);SV('cg_token',tok);
-  }
-  say('Enviando…','#cbd5e1');
+  cfg.url=url;cfg.token=tok;say('Enviando…','#cbd5e1');
   try{
-    const r=await apiS({action:'requestCode',user:u,channel:ch});
+    const r=await api({action:'requestCode',user:u,channel:'email'});
     recUser=u;authMode='rec2';authView();$('as').textContent='Enviamos un código a '+r.to+'. Vence en 10 minutos.';
   }catch(e){say(errMsg(e.message))}
 }
 async function recDone(){
   const code=$('acd').value.trim(),p=$('anp').value,x=users.find(y=>y.u===recUser),say=m=>{$('ae').style.color='#f87171';$('ae').textContent=m};
-  if(authMode==='rec2'&&!/^\d{6}$/.test(code))return say('El código tiene 6 dígitos.');
+  if(!/^\d{6}$/.test(code))return say('El código tiene 6 dígitos.');
   if(p.length<6)return say('La contraseña debe tener mínimo 6 caracteres.');
   if(p!==$('anp2').value)return say('Las contraseñas no coinciden.');
-  if(authMode==='rec2'){try{await apiS({action:'verifyCode',user:recUser,code})}catch(e){return say(errMsg(e.message))}}
+  try{await api({action:'verifyCode',user:recUser,code})}catch(e){return say(errMsg(e.message))}
   x.salt=rndHex(16);x.hash=await hashPw(p,x.salt);saveUsers();fails=0;lockUntil=0;
   $('acd').value=$('anp').value=$('anp2').value='';authMode='login';authView();$('au').value=recUser;
   $('as').textContent='Contraseña cambiada. Ya puedes ingresar.';
-}
-async function syncContact(x){      // registra el contacto del usuario en el servidor (una vez)
-  x=x||me();if(!x||x.cs||cfg.g||!cfg.url||!(x.email||x.phone))return;
-  try{await apiS({action:'setContact',user:x.u,email:x.email||'',phone:x.phone||'',cmKey:x.cmKey||''});x.cs=true;saveUsers()}catch(e){}
-}
-async function pfContact(){
-  const x=me(),em=$('pfe').value.trim(),ph=normPhone($('pfp').value),key=$('pfk').value.trim(),code=$('pfcode').value.trim();
-  if(!em&&!ph)return toast('Escribe un correo o un WhatsApp');
-  if(em&&!okMail(em))return toast('El correo no es válido');
-  if(ph&&ph.length<10)return toast('El WhatsApp debe incluir el número completo');
-  if(!cfg.url||cfg.g){x.email=em;x.phone=ph;x.cmKey=key;x.cs=false;saveUsers();return toast(cfg.g||gcid()?'Contacto guardado. Podrás recuperar tu contraseña verificando tu cuenta de Google.':'Guardado en este equipo. Configura la conexión (⚙️) para activar la recuperación.')}
-  try{
-    await apiS({action:'setContact',user:UP,email:em,phone:ph,cmKey:key,code});
-    x.email=em;x.phone=ph;x.cmKey=key;x.cs=true;saveUsers();$('pfcode').value='';$('pfcc').style.display='none';$('pfs').textContent='✓ Registrado para recuperar la contraseña';toast('Contacto guardado');
-  }catch(e){
-    if(e.message==='need_code'){$('pfcc').style.display='';toast('Pide el código a tu contacto actual y escríbelo en el recuadro')}
-    else toast(errMsg(e.message));
-  }
-}
-async function pfSendCode(){
-  try{const r=await apiS({action:'requestCode',user:UP,channel:$('pfch').value});toast('Código enviado a '+r.to)}catch(e){toast(errMsg(e.message))}
 }
 function finishLogin(u){
   localStorage.removeItem('cg_sess');sessionStorage.removeItem('cg_sess');
@@ -1063,6 +875,8 @@ function finishLogin(u){
 }
 function boot(u){
   UP=u;
+  if(isLegacy())['cg_url','cg_token'].forEach(k=>{const v=localStorage.getItem(k);if(v!==null&&localStorage.getItem(k+'@'+UP)===null)localStorage.setItem(k+'@'+UP,v)});
+  cfg.url=LS('cg_url')||'';cfg.token=LS('cg_token')||'';           // cada usuario tiene su propia conexión
   loans=JSON.parse(LS('cg_loans')||'[]');wd=JSON.parse(LS('cg_wd')||'{}');clients=JSON.parse(LS('cg_clients')||'[]');filter='all';
   $('bpf').textContent='👤 '+me().name.split(' ')[0];
   document.body.classList.remove('locked');close_('lock');
@@ -1071,18 +885,17 @@ function boot(u){
 function logout(){
   localStorage.removeItem('cg_sess');sessionStorage.removeItem('cg_sess');
   document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'));
-  UP='';loans=[];wd={};clients=[];$('q').value='';render();status('local','Solo local');
+  UP='';cfg.url='';cfg.token='';loans=[];wd={};clients=[];$('q').value='';render();status('local','Solo local');
   document.body.classList.add('locked');authMode='login';authView();$('au').value=$('ap').value='';open_('lock');
 }
 function openProfile(){
-  const x=me();$('pfi').textContent='Usuario: '+x.u+' · '+(x.role==='admin'?'Administrador':'Usuario');$('pfn').value=x.name;
-  $('pfe').value=x.email||'';$('pfp').value=x.phone||'';$('pfk').value=x.cmKey||'';$('pfcc').style.display='none';$('pfcode').value='';
-  $('pfs').textContent=gcid()?'Recuperación con tu cuenta de Google: se verifica que seas el dueño de este correo.'+(x.cs?' ✓ También por código.':''):(x.cs?'✓ Registrado para recuperar la contraseña':'Aún no registrado en el servidor: configura la conexión (⚙️) y guarda tu contacto.');
-  $('pfa').value=$('pfb').value='';$('pfadm').style.display=x.role==='admin'?'':'none';admList();open_('mPf');
+  const x=me();$('pfi').textContent='Usuario: '+x.u;$('pfn').value=x.name;$('pfe').value=x.email||'';$('pfcc').style.display='none';$('pfcode').value='';
+  $('pfs').textContent=x.cs?'✓ Correo registrado para recuperar la contraseña.':'Aún no registrado en el servidor: configura la conexión (⚙️) y guarda tu correo.';
+  $('pfa').value=$('pfb').value='';open_('mPf');
 }
 function pfSaveName(){
   const n=$('pfn').value.trim();if(!n)return toast('Escribe tu nombre');
-  me().name=n;saveUsers();$('bpf').textContent='👤 '+n.split(' ')[0];admList();toast('Nombre guardado');
+  me().name=n;saveUsers();$('bpf').textContent='👤 '+n.split(' ')[0];toast('Nombre guardado');
 }
 async function pfChangePw(){
   const x=me(),a=$('pfa').value,b=$('pfb').value;
@@ -1090,26 +903,24 @@ async function pfChangePw(){
   if(b.length<6)return toast('La nueva contraseña debe tener mínimo 6 caracteres');
   x.salt=rndHex(16);x.hash=await hashPw(b,x.salt);saveUsers();$('pfa').value=$('pfb').value='';toast('Contraseña cambiada');
 }
-function admList(){
-  $('pfu').innerHTML=users.map(x=>`<div class="card sp" style="margin-bottom:6px"><div><b>${esc(x.name)}</b><div class="sm">@${esc(x.u)} · ${x.role==='admin'?'Administrador':'Usuario'}</div></div>
-    <div><button class="l" style="padding:6px 9px" onclick="admPick('${x.u}')">Clave</button>${x.u!==UP?` <button class="d" style="padding:6px 9px" onclick="admDel('${x.u}')">🗑</button>`:''}</div></div>`).join('');
+async function syncContact(x){      // registra el correo del usuario en el servidor (una vez)
+  x=x||me();if(!x||x.cs||!cfg.url||!x.email)return;
+  try{await api({action:'setContact',user:x.u,email:x.email});x.cs=true;saveUsers()}catch(e){}
 }
-function admPick(u){const x=users.find(y=>y.u===u);$('nn').value=x.name;$('nu').value=u;$('np').value='';$('np').focus();toast('Escribe la nueva contraseña y toca Guardar usuario')}
-async function admAdd(){
-  const name=$('nn').value.trim(),u=$('nu').value.trim().toLowerCase(),p=$('np').value;
-  if(!name)return toast('Escribe el nombre');
-  if(!/^[a-z0-9._-]{3,20}$/.test(u))return toast('Usuario: 3 a 20 letras, números, punto o guion');
-  if(p.length<6)return toast('La contraseña debe tener mínimo 6 caracteres');
-  const ex=users.find(x=>x.u===u),salt=rndHex(16),hash=await hashPw(p,salt);
-  const done=()=>{saveUsers();admList();$('nn').value=$('nu').value=$('np').value=''};
-  if(ex){ask('¿Cambiar la contraseña de '+ex.name+'?','Se reemplazará su contraseña actual.',()=>{ex.salt=salt;ex.hash=hash;done();toast('Contraseña actualizada')});return}
-  const em=$('ne').value.trim(),ph=normPhone($('nph').value);
-  if(em&&!okMail(em))return toast('El correo no es válido');
-  const nu={id:uid(),u,name,role:'user',salt,hash,email:em,phone:ph,cmKey:''};users.push(nu);done();$('ne').value=$('nph').value='';toast('Usuario creado');syncContact(nu);
+async function pfContact(){
+  const x=me(),em=$('pfe').value.trim(),code=$('pfcode').value.trim();
+  if(!okMail(em))return toast('Escribe un correo válido');
+  if(!cfg.url){x.email=em;x.cs=false;saveUsers();return toast('Guardado en este equipo. Configura la conexión (⚙️) para activar la recuperación.')}
+  try{
+    await api({action:'setContact',user:UP,email:em,code});
+    x.email=em;x.cs=true;saveUsers();$('pfcode').value='';$('pfcc').style.display='none';$('pfs').textContent='✓ Correo registrado para recuperar la contraseña.';toast('Correo guardado');
+  }catch(e){
+    if(e.message==='need_code'){$('pfcc').style.display='';toast('Pide el código al correo actual y escríbelo en el recuadro')}
+    else toast(errMsg(e.message));
+  }
 }
-function admDel(u){
-  const x=users.find(y=>y.u===u);
-  ask('¿Eliminar a '+x.name+'?','Ya no podrá entrar. Sus datos se conservan por si vuelves a crear ese usuario.',()=>{users=users.filter(y=>y.u!==u);saveUsers();admList()});
+async function pfSendCode(){
+  try{const r=await api({action:'requestCode',user:UP,channel:'email'});toast('Código enviado a '+r.to)}catch(e){toast(errMsg(e.message))}
 }
 
 /* ---------- Inicio ---------- */
