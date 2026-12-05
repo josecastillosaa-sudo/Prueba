@@ -174,6 +174,12 @@ body.locked>header,body.locked>main{visibility:hidden}
   <p class="sm" id="sih" style="margin:4px 0 0"></p>
   <label>Periodo de las cuotas</label>
   <select id="sp" onchange="simRender()"><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="mensual" selected>Mensual</option></select>
+  <div class="row"><div><label>Número de cuotas</label><input id="scu" type="number" min="1" max="60" oninput="simRender()"></div>
+  <div><label>Fecha de inicio</label><input id="sd" type="date" oninput="simRender()"></div></div>
+  <label>Nombre del cliente (opcional, para el PDF)</label><input id="snm" placeholder="Ej. María Pérez">
+  <div class="card" id="ssum" style="margin-top:10px;background:#f1f5f9;display:none"></div>
+  <div class="row" style="margin-top:8px"><button onclick="simPdf()">📄 Generar PDF</button><button class="s" onclick="useSim(simSel())">Crear préstamo</button></div>
+  <p class="sm" style="margin:8px 0 0">Toca una fila de la tabla para elegir ese número de cuotas.</p>
   <div id="sl" style="overflow-x:auto"></div>
 </div></div>
 <div class="modal" id="mCli"><div class="box">
@@ -509,26 +515,46 @@ function cal(){
 
 /* ---------- Simulador de opciones (1 a 20 cuotas) ---------- */
 function openSim(){
-  if($('si').dataset.u!==UP){$('si').value=LS('cg_ir')||20;$('si').dataset.u=UP}   // propone el último interés usado; lo puedes cambiar
+  if($('si').dataset.u!==UP){$('si').value=LS('cg_ir')||20;$('scu').value=6;$('si').dataset.u=UP}   // propone el último interés usado; lo puedes cambiar
+  if(!$('sd').value||$('sd').value<today())$('sd').value=today();
   simRender();open_('mSim');
 }
+const simSel=()=>Math.max(1,Math.min(60,Math.round(+$('scu').value||1)));
+function simPlan(p,r,per,n){const mo=isQ(per)?n/2:n,int=Math.round(p*r/100*mo),t=p+int,inst=Math.ceil(t/n);return{int,t,inst,last:t-inst*(n-1)}}
+function simPick(n){$('scu').value=n;simRender()}
 function simRender(){
-  const p=num($('sc').value),r=Math.max(0,+$('si').value||0),per=$('sp').value;
+  const p=num($('sc').value),r=Math.max(0,+$('si').value||0),per=$('sp').value,sel=simSel();
   $('sih').textContent=p?'Interés por mes: '+cop(p*r/100):'';
-  if(!p){$('sl').innerHTML='<p class="sm" style="margin-top:12px">Escribe el capital para ver las opciones de 1 a 20 cuotas.</p>';return}
+  if(!p){$('ssum').style.display='none';$('sl').innerHTML='<p class="sm" style="margin-top:12px">Escribe el capital para ver las opciones de 1 a 20 cuotas.</p>';return}
+  const q=simPlan(p,r,per,sel);
+  $('ssum').style.display='';
+  $('ssum').innerHTML=`<b>${sel} cuota${sel>1?'s':''} ${PL[per]}</b> de <b>${cop(q.inst)}</b>${Math.abs(q.last-q.inst)>0.5?' (la última: '+cop(q.last)+')':''}<div class="sm">Interés total ${cop(q.int)} · Total a pagar <b>${cop(q.t)}</b></div>`;
   const rows=Array.from({length:20},(_,i)=>{
-    const n=i+1,mo=isQ(per)?n/2:n,int=Math.round(p*r/100*mo),t=p+int;
+    const n=i+1,x=simPlan(p,r,per,n);
     const dur=per==='mensual'?(n===1?'1 mes':n+' meses'):(n===1?'1 quincena':n+' quincenas');
-    return `<tr><td><b>${n}</b><div class="sm">${dur}</div></td><td><b>${cop(Math.ceil(t/n))}</b></td>
-      <td>${cop(t)}</td>
+    return `<tr onclick="simPick(${n})" style="cursor:pointer;${n===sel?'background:#e0f2fe':''}"><td><b>${n}</b><div class="sm">${dur}</div></td><td><b>${cop(x.inst)}</b></td>
+      <td>${cop(x.t)}</td>
       <td><button style="padding:5px 9px" onclick="useSim(${n})">Usar</button></td></tr>`;
   }).join('');
   $('sl').innerHTML=`<table class="tb"><tr><th>Cuotas</th><th>Cuota</th><th>Total</th><th></th></tr>${rows}</table>`;
 }
+async function simPdf(){              // PDF de la simulación para entregar al cliente
+  const p=num($('sc').value);if(!p)return toast('Escribe el capital para generar el PDF');
+  const r=Math.max(0,+$('si').value||0),per=$('sp').value,n=simSel(),q=simPlan(p,r,per,n),nm=$('snm').value.trim();
+  const l={pdfSim:1,pdfTitle:'Simulación de crédito',clientName:nm||'Cotización',principal:p,interestRate:r,totalAmount:q.t,installments:n,installmentAmount:q.inst,
+    frequency:per,startDate:$('sd').value||today(),firstDue:'',dueDates:[],payments:[]};
+  const blob=pdfCard(l),name='Simulacion_'+(nm?nm.replace(/[^A-Za-z0-9]+/g,'_')+'_':'')+n+'_cuotas.pdf';
+  try{
+    const f=new File([blob],name,{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Simulación de crédito'});return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  dlBlob(blob,name);toast('PDF descargado');
+}
 function useSim(n){
-  const p=num($('sc').value),r=Math.max(0,+$('si').value||0),per=$('sp').value;
+  const p=num($('sc').value),r=Math.max(0,+$('si').value||0),per=$('sp').value,nm=$('snm').value.trim(),sd=$('sd').value;
   close_('mSim');newLoan();
   $('fa').value=fmtNum(p);$('fi').value=r;$('ff').value=per;$('fc').value=n;
+  if(sd)$('fd').value=sd;if(nm){$('fn').value=nm;pickCli()}
   $('ffd').dataset.t='';$('fm').dataset.t='';autoFirst();calc();
 }
 
@@ -714,29 +740,35 @@ function pdfCard(l){
   const box=(x,y,w,h,c)=>ops.push(`${hex(c)} rg ${x} ${(H-y-h).toFixed(1)} ${w} ${h} re f`);
   const txt=(t,x,y,z,c,b,al)=>{const xx=al==='r'?x-tw(t,z,b):al==='c'?x-tw(t,z,b)/2:x;
     ops.push(`BT /${b?'F2':'F1'} ${z} Tf ${hex(c)} rg ${xx.toFixed(1)} ${(H-y).toFixed(1)} Td (${clean(t)}) Tj ET`)};
-  const fdate=d=>d.split('-').reverse().join('/');
+  const fdate=d=>d.split('-').reverse().join('/'),VX=l.pdfSim?336:250;
   box(0,0,W,72,'#0f172a');
-  txt('Calendario de pagos',20,34,19,'#ffffff',1);
+  txt(l.pdfTitle||'Calendario de pagos',20,34,19,'#ffffff',1);
   txt(l.clientName,20,56,12,'#cbd5e1');
   box(16,84,328,84,'#f1f5f9');
-  [['Capital prestado',cop(l.principal),28,102],['Total a pagar',cop(l.totalAmount),190,102],
+  [[l.pdfSim?'Capital solicitado':'Capital prestado',cop(l.principal),28,102],['Total a pagar',cop(l.totalAmount),190,102],
    ['Cuotas',l.installments+' de '+cop(l.installmentAmount),28,136],['Periodo',FL(l.frequency),190,136]]
     .forEach(([a,b,x,y])=>{txt(a,x,y,8,'#64748b');txt(b,x,y+15,12,'#0f172a',1)});
   box(16,176,328,22,'#e2e8f0');
-  txt('Cuota',24,191,9,'#475569',1);txt('Fecha',84,191,9,'#475569',1);txt('Valor',250,191,9,'#475569',1,'r');txt('Estado',282,191,9,'#475569',1);
+  txt('Cuota',24,191,9,'#475569',1);txt('Fecha',84,191,9,'#475569',1);txt('Valor',VX,191,9,'#475569',1,'r');if(!l.pdfSim)txt('Estado',282,191,9,'#475569',1);
   const ST={ok:['Pagada','#d1fae5','#065f46'],late:['Vencida','#fee2e2','#991b1b'],pend:['Pendiente','#e0f2fe','#075985']};
   rows.forEach((r,i)=>{
     const y=R0+i*RH;if(i%2)box(16,y,328,RH,'#f8fafc');
     txt(r.n+'/'+l.installments,24,y+16,10,'#0f172a',1);
     txt(fdate(r.date),84,y+16,10,'#334155');if(r.def)txt('antes '+fdate(r.orig),84,y+24,6.5,'#94a3b8');
-    txt(cop(r.k==='ok'?r.amt:r.rest),250,y+16,10,'#0f172a',1,'r');
-    const c=r.def&&r.k!=='late'?['Aplazada','#fef3c7','#92400e']:ST[r.k];box(262,y+5,74,15,c[1]);txt(c[0],299,y+16,8,c[2],1,'c');
+    txt(cop(r.k==='ok'?r.amt:r.rest),VX,y+16,10,'#0f172a',1,'r');
+    if(!l.pdfSim){const c=r.def&&r.k!=='late'?['Aplazada','#fef3c7','#92400e']:ST[r.k];box(262,y+5,74,15,c[1]);txt(c[0],299,y+16,8,c[2],1,'c')}
   });
   const y=R0+rows.length*RH+24;
   box(16,y-14,328,1,'#cbd5e1');
+  if(l.pdfSim){
+    txt('Total a pagar',24,y+8,10,'#64748b');txt(cop(l.totalAmount),336,y+8,13,'#0f172a',1,'r');
+    txt('Interés mensual aplicado: '+l.interestRate+'%',24,y+28,10,'#334155',1);
+    txt('Simulación informativa: no constituye una oferta de crédito.',W/2,y+54,8,'#64748b',0,'c');
+  }else{
   txt('Saldo pendiente',24,y+8,10,'#64748b');txt(cop(s.rem),336,y+8,13,'#0f172a',1,'r');
   txt(s.next?'Próxima cuota: '+fdate(s.next)+'  -  '+cop(s.due||l.installmentAmount):'Préstamo pagado en su totalidad',24,y+28,10,'#334155',1);
   txt('Gracias por su puntualidad.',W/2,y+54,9,'#64748b',0,'c');
+  }
   txt('Generado el '+fdate(today()),W/2,y+68,8,'#94a3b8',0,'c');
   const content=ops.join('\n'),o=[];
   o[1]='<< /Type /Catalog /Pages 2 0 R >>';
