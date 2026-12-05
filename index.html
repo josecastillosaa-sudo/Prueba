@@ -170,6 +170,8 @@ body.locked>header,body.locked>main{visibility:hidden}
 <div class="modal" id="mSim"><div class="box">
   <div class="sp"><h3 style="margin:0">🧮 Simulador de crédito</h3><button class="l" onclick="close_('mSim')">✕</button></div>
   <label>Capital</label><input id="sc" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoney(this);simRender()">
+  <label>Interés mensual %</label><input id="si" type="number" min="0" step="0.5" oninput="simRender()">
+  <p class="sm" id="sih" style="margin:4px 0 0"></p>
   <label>Periodo de las cuotas</label>
   <select id="sp" onchange="simRender()"><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="mensual" selected>Mensual</option></select>
   <div id="sl" style="overflow-x:auto"></div>
@@ -507,10 +509,12 @@ function cal(){
 
 /* ---------- Simulador de opciones (1 a 20 cuotas) ---------- */
 function openSim(){
+  if($('si').dataset.u!==UP){$('si').value=LS('cg_ir')||20;$('si').dataset.u=UP}   // propone el último interés usado; lo puedes cambiar
   simRender();open_('mSim');
 }
 function simRender(){
-  const p=num($('sc').value),r=+(LS('cg_ir')||20),per=$('sp').value;
+  const p=num($('sc').value),r=Math.max(0,+$('si').value||0),per=$('sp').value;
+  $('sih').textContent=p?'Interés por mes: '+cop(p*r/100):'';
   if(!p){$('sl').innerHTML='<p class="sm" style="margin-top:12px">Escribe el capital para ver las opciones de 1 a 20 cuotas.</p>';return}
   const rows=Array.from({length:20},(_,i)=>{
     const n=i+1,mo=isQ(per)?n/2:n,int=Math.round(p*r/100*mo),t=p+int;
@@ -522,7 +526,7 @@ function simRender(){
   $('sl').innerHTML=`<table class="tb"><tr><th>Cuotas</th><th>Cuota</th><th>Total</th><th></th></tr>${rows}</table>`;
 }
 function useSim(n){
-  const p=num($('sc').value),r=LS('cg_ir')||20,per=$('sp').value;
+  const p=num($('sc').value),r=Math.max(0,+$('si').value||0),per=$('sp').value;
   close_('mSim');newLoan();
   $('fa').value=fmtNum(p);$('fi').value=r;$('ff').value=per;$('fc').value=n;
   $('ffd').dataset.t='';$('fm').dataset.t='';autoFirst();calc();
