@@ -1,7 +1,7 @@
 {
- "name": "CrediGestión Pro",
- "short_name": "CrediGestión",
- "description": "Gestor de préstamos personales",
+ "name": "CastPrest",
+ "short_name": "CastPrest",
+ "description": "Gestión de préstamos: cuotas, cobros y ganancias",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
