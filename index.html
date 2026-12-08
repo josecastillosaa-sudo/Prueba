@@ -145,7 +145,7 @@ body.locked>header,body.locked>main{visibility:hidden}
 <div class="modal" id="mHist"><div class="box">
   <div class="sp"><h3 id="hn" style="margin:0"></h3><button class="l" onclick="close_('mHist')">✕</button></div>
   <p class="sm" id="hs"></p><div id="hb"></div>
-  <div id="hnotes"></div><h4 style="margin-bottom:0">Calendario de cuotas</h4><p class="sm" style="margin:2px 0 6px">Toca una cuota para cambiar su estado a mano (✎ = marcada a mano).</p><div id="hc"></div>
+  <div id="hnotes"></div><h4 style="margin-bottom:0">Calendario de cuotas</h4><p class="sm" style="margin:2px 0 6px">Toca una cuota para marcarla a mano: Pagada registra el abono, Vencida registra abono de interés (✎ = marcada a mano).</p><div id="hc"></div>
   <h4>Abonos</h4><div id="hp"></div>
   <div class="row" style="margin-top:12px;flex-wrap:wrap">
     <button class="s" id="hw">📲 WhatsApp</button><button class="s" id="he">Editar</button><button class="d" id="hd">Eliminar</button>
@@ -192,8 +192,8 @@ body.locked>header,body.locked>main{visibility:hidden}
 </div></div>
 <div class="modal" id="mCe"><div class="box">
   <h3 id="cet">Nuevo cliente</h3><input type="hidden" id="cei">
-  <label>Nombre</label><input id="cen"><label>Teléfono</label><input id="cep" inputmode="tel">
-  <h4 style="margin:14px 0 0">Datos del cliente</h4>
+  <label>Nombre</label><input id="cen">
+  <label>Teléfono</label><input id="cep" inputmode="tel">
   <label>Cédula</label><input id="cecd" inputmode="numeric">
   <label>Dirección</label><input id="cedr">
   <label>Número de cuenta</label><input id="cecu" inputmode="numeric">
@@ -349,18 +349,15 @@ function st(l){
     ixp=io.reduce((a,p)=>a+Number(p.amount),0),k=io.length,rem=Math.max(0,l.totalAmount-paid);
   let label='active',next=null,due=0;
   if(rem<=0) label='paid';
-  else if(l.ov&&Object.keys(l.ov).length){const c=sched(l).find(x=>x.k!=='ok');if(!c)label='paid';else{next=c.date;due=c.rest;if(c.k==='late'||next<today())label='overdue'}}
   else{const al=alloc(l),f=al.cov.findIndex((c,i)=>al.amt[i]-c>0.5),n=f<0?l.installments-1:f;due=Math.max(0,al.amt[n]-al.cov[n]);next=dueDate(l,n+1);if(next<today())label='overdue'}
   return{paid,rem,label,next,ixp,k,due};
 }
 function sched(l){
-  const {amt,cov}=alloc(l),nd=(l.payments||[]).filter(p=>p.kind==='interes').length,ov=l.ov||{};
+  const {amt,cov}=alloc(l),nd=(l.payments||[]).filter(p=>p.kind==='interes').length;
   return amt.map((a,i)=>{
-    let need=Math.max(0,a-cov[i]);const date=dueDate(l,i+1),o=ov[i+1];
-    let ok=need<=0.5;
-    if(o==='ok'){ok=true;need=0}else if(o){ok=false;if(need<=0.5)need=a}     // estado puesto a mano
-    const k=ok?'ok':(o==='late'?'late':o==='pend'?'pend':(date<today()?'late':'pend'));
-    return{n:i+1,date:ok?dueDate(l,i+1,false):date,amt:a,rest:need,k,part:ok?0:cov[i],def:!ok&&nd>0,orig:dueDate(l,i+1,false),man:!!o,auto:ok?'ok':(date<today()?'late':'pend')};
+    const need=Math.max(0,a-cov[i]),date=dueDate(l,i+1),ok=need<=0.5,o=(l.payments||[]).some(p=>p.man===i+1);
+    const k=ok?'ok':(date<today()?'late':'pend');
+    return{n:i+1,date:ok?dueDate(l,i+1,false):date,amt:a,rest:need,k,part:ok?0:cov[i],def:!ok&&nd>0,orig:dueDate(l,i+1,false),man:o};
   });
 }
 const CB={ok:['paid','Pagada'],late:['overdue','Vencida'],pend:['active','Pendiente']};
@@ -462,19 +459,36 @@ function delLoan(id){
 }
 
 /* ---------- Estado manual de cada cuota ---------- */
+function manPays(l,n){                 // abonos necesarios para dejar pagadas las cuotas 1..n, uno por cuota
+  const t={...l,payments:[...(l.payments||[])]},out=[];
+  for(let g=0;g<60;g++){const c=sched(t).find(x=>x.k!=='ok');if(!c||c.n>n)break;
+    const a=Math.round(c.rest);if(a<=0)break;out.push(a);t.payments.push({id:'t'+g,amount:a,date:today(),kind:'cuota'})}
+  return out;
+}
 function ovModal(id,n){
-  const l=loans.find(x=>x.id===id),c=sched(l)[n-1],cur=(l.ov||{})[n];
+  const l=loans.find(x=>x.id===id),c=sched(l)[n-1],mp=(l.payments||[]).filter(p=>p.man===n);
+  const intr=Math.round(l.principal*l.interestRate/100*(isQ(l.frequency)?.5:1));
+  const pay=manPays({...l,payments:(l.payments||[]).filter(p=>p.man!==n)},n).reduce((a,x)=>a+x,0);
   $('ovt').textContent='Cuota '+n+'/'+l.installments+' · '+esc(l.clientName);
-  $('ovs').textContent='Vence '+c.date+' · '+cop(c.amt)+(cur?' · marcada a mano':' · estado automático: '+CB[c.auto][1]);
-  const B=[['ok','✅ Pagada','#059669'],['late','🔴 Vencida','#dc2626'],['pend','🟡 Pendiente','#d97706']];
-  $('ovb').innerHTML=B.map(([v,t,col])=>`<button style="width:100%;margin-top:6px;background:${col};${cur===v?'outline:3px solid #0f172a;':''}" onclick="setOv('${id}',${n},'${v}')">${t}${cur===v?' (actual)':''}</button>`).join('')
-    +(cur?`<button class="l" style="width:100%;margin-top:6px" onclick="setOv('${id}',${n},'')">↺ Volver al estado automático</button>`:'');
+  $('ovs').textContent='Vence '+c.date+' · '+cop(c.amt)+' · actual: '+CB[c.k][1]+(mp.length?' (marcada a mano)':'');
+  const B=[['ok','✅ Pagada','#059669','Registra un abono de '+cop(pay)+' y baja el saldo'],['late','🔴 Vencida','#dc2626','Registra un abono solo de interés de '+cop(intr)+' y aplaza la cuota'],['pend','🟡 Pendiente','#d97706',mp.length?'Deshace lo marcado a mano en esta cuota':'Sin cambios (no hay nada marcado a mano)']];
+  $('ovb').innerHTML=B.map(([v,t,col,d])=>`<button style="width:100%;margin-top:6px;background:${col};text-align:left;line-height:1.25" onclick="setOv('${id}',${n},'${v}')">${t}<br><small style="font-weight:400;opacity:.95">${d}</small></button>`).join('')
+    +'<p class="sm" style="margin:8px 0 0">Si la cuota ya se pagó con un abono real, para deshacerlo elimina ese abono en la lista de abonos.</p>';
   open_('mOv');
 }
 async function setOv(id,n,v){
-  const l=loans.find(x=>x.id===id);l.ov=l.ov||{};
-  if(v)l.ov[n]=v;else delete l.ov[n];
-  close_('mOv');keep();render();hist(id);toast(v?'Cuota '+n+' marcada: '+CB[v][1]:'Cuota '+n+' en automático');
+  const l=loans.find(x=>x.id===id);let msg='';
+  const had=(l.payments||[]).some(p=>p.man===n);
+  l.payments=(l.payments||[]).filter(p=>p.man!==n);                    // deshace marca anterior de esta cuota
+  if(v==='ok'){
+    const as=manPays(l,n),amt=as.reduce((a,x)=>a+x,0);
+    if(!amt)msg='La cuota ya está cubierta';
+    else{as.forEach(a=>l.payments.push({id:uid(),amount:a,date:today(),method:'Manual',note:'Cuota '+n+' marcada como pagada',kind:'cuota',man:n}));msg='Cuota '+n+' pagada: abono de '+cop(amt)}
+  }else if(v==='late'){
+    const a=Math.round(l.principal*l.interestRate/100*(isQ(l.frequency)?.5:1));
+    l.payments.push({id:uid(),amount:a,date:today(),method:'Manual',note:'Cuota '+n+' vencida: abono de interés',kind:'interes',man:n});msg='Cuota '+n+' vencida: interés de '+cop(a)+', cuota aplazada';
+  }else msg=had?'Cuota '+n+' vuelve a pendiente':'Sin cambios';
+  close_('mOv');keep();render();hist(id);toast(msg);
   await push({action:'saveLoan',loan:l});
 }
 
@@ -505,7 +519,7 @@ function hist(id){
   $('hc').innerHTML=sched(l).map(c=>`<div class="card sp" style="margin-bottom:6px;cursor:pointer" onclick="ovModal('${l.id}',${c.n})"><div><b>Cuota ${c.n}/${l.installments}</b> · ${c.date}
     <div class="sm">${cop(c.k==='ok'?c.amt:c.rest)}${c.part?' · abonado '+cop(c.part):''}${c.def?' · era '+c.orig:''}</div></div><div style="text-align:right">${c.def?'<span class="pill" style="background:#fef3c7;color:#92400e">Aplazada</span>'+' ':''}<span class="pill ${CB[c.k][0]}">${CB[c.k][1]}${c.man?' ✎':''}</span></div></div>`).join('');
   const ps=(l.payments||[]).slice().reverse();
-  $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''} <span class="sm">${esc(p.method)}</span>
+  $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''} <span class="sm">${esc(p.method)}${p.man?' ✎':''}</span>
     <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div><button class="l" onclick="delPay('${l.id}','${p.id}')">🗑</button></div>`).join('')
     :'<p class="sm">Aún no hay abonos.</p>';
   $('hw').onclick=()=>wa(id);$('he').onclick=()=>editLoan(id);$('hd').onclick=()=>delLoan(id);open_('mHist');
@@ -647,7 +661,7 @@ function cliRender(){
 }
 function cliEdit(id){
   const c=clients.find(x=>x.id===id)||{},t=c.id?cliStats(c).n:0,r=c.ref||{};
-  $('cet').textContent=c.id?'Editar cliente':'Nuevo cliente';$('cei').value=c.id||'';
+  $('cet').textContent=c.id?'Datos del cliente':'Nuevo cliente';$('cei').value=c.id||'';
   $('cen').value=c.name||'';$('cep').value=c.phone||'';$('ceo').value=c.notes||'';
   $('cecd').value=c.cedula||'';$('cedr').value=c.direccion||'';$('cecu').value=c.cuenta||'';
   $('crn').value=r.nombre||'';$('crp').value=r.parentesco||'';$('crc').value=r.cedula||'';$('crd').value=r.direccion||'';$('crl').value=r.celular||'';
