@@ -70,7 +70,7 @@ body.locked>header,body.locked>main{visibility:hidden}
 <main>
   <div id="alert"></div>
   <div class="card" style="cursor:pointer;background:#dcfce7;border:1px solid #86efac;margin-bottom:10px" onclick="kpiNext()">
-    <div class="sm" style="color:#166534">📅 Próximo a cobrar · próximos 30 días</div>
+    <div class="sm" style="color:#166534" id="knxl">📅 Próximo a cobrar · próximos 15 días</div>
     <b id="knx" style="font-size:26px;display:block;margin-top:2px">$0</b><div class="sm" id="knxd" style="color:#166534"></div></div>
   <p class="sm" style="margin:0 0 6px">Toca una casilla para ver de dónde sale cada cantidad.</p>
   <div class="grid" id="kpis">
@@ -368,7 +368,7 @@ function render(){
     const cov=Math.min(s.paid,l.totalAmount),e=l.totalAmount>0?cov*(l.totalAmount-l.principal)/l.totalAmount:0;rc+=cov-e;ie+=e;ip+=(l.totalAmount-l.principal)-e;ge+=e*pp(l)/100;gp+=((l.totalAmount-l.principal)-e)*pp(l)/100;ie+=s.ixp;ge+=s.ixp*pp(l)/100});
   $('k1').textContent=cop(ap);$('k2').textContent=ac;$('k3').textContent=cop(pe);
   $('k5').textContent=cop(ie);$('k6').textContent=cop(ip);$('k8').textContent=cop(gp);const W=wal();$('k7').textContent=cop(W.w);$('k9').textContent=cop(W.pend);$('k10').textContent=loans.length;
-  const nx=nextDue(30);$('knx').textContent=cop(nx.total);$('knxd').textContent=nx.items.length?`${nx.items.length} cuota${nx.items.length===1?'':'s'} · capital ${cop(nx.cap)} + interés ${cop(nx.int)}`:'Sin cuotas por cobrar en los próximos 30 días';
+  const nx=nextDue(NEXT_DAYS);$('knx').textContent=cop(nx.total);$('knxd').textContent=nx.items.length?`${nx.items.length} cuota${nx.items.length===1?'':'s'} · capital ${cop(nx.cap)} + interés ${cop(nx.int)}`:'Sin cuotas por cobrar en los próximos '+NEXT_DAYS+' días';
   const cnt=f=>S.filter(x=>f==='all'||x.s.label===f).length, od=cnt('overdue');
   $('alert').style.display=od?'block':'none';$('alert').textContent=`⚠️ ${od} préstamo${od>1?'s':''} con pago vencido`;
   $('tabs').innerHTML=[['all','Todos'],['active','Al día'],['overdue','Vencidos'],['paid','Pagados']]
@@ -724,6 +724,7 @@ function toggleWd(id){if(wd[id])delete wd[id];else wd[id]={date:today()};keepWd(
 function markMonth(k){wal().E.filter(e=>e.k===k&&!wd[e.id]).forEach(e=>{wd[e.id]={date:today()}});keepWd();render();walRender();pushWd()}
 
 /* ---------- Próximo a cobrar ---------- */
+const NEXT_DAYS=15;                 // horizonte de la casilla "Próximo a cobrar"
 function nextDue(days){              // cuotas pendientes con fecha entre hoy y hoy + días (sin contar las vencidas)
   const t0=today(),t1=addP(t0,'diaria',days),items=[];
   loans.forEach(l=>{
@@ -738,15 +739,15 @@ function nextDue(days){              // cuotas pendientes con fecha entre hoy y 
   return{t0,t1,items,total:sum('amt'),cap:sum('cap'),int:sum('int')};
 }
 function kpiNext(){
-  const nx=nextDue(30),byD={};
+  const nx=nextDue(NEXT_DAYS),byD={};
   nx.items.forEach(x=>(byD[x.c.date]=byD[x.c.date]||[]).push(x));
-  $('wdt').textContent='Próximo a cobrar (30 días)';
+  $('wdt').textContent='Próximo a cobrar ('+NEXT_DAYS+' días)';
   $('wds').innerHTML=`Cuotas pendientes con fecha del ${nx.t0} al ${nx.t1}. No incluye las ya vencidas.<br>${nx.items.length} cuota${nx.items.length===1?'':'s'} · Total <b>${cop(nx.total)}</b><br>Capital ${cop(nx.cap)} · Interés ${cop(nx.int)}`;
   $('wdl').innerHTML=nx.items.length?Object.keys(byD).sort().map(d=>{
     const L=byD[d];
     return `<div style="margin-bottom:10px"><div class="sp"><b>${d}</b><span class="sm">${cop(L.reduce((a,x)=>a+x.amt,0))}</span></div>`+
       L.map(x=>`<div class="card sp" style="margin-top:6px"><div><b>${esc(x.l.clientName)}</b><div class="sm">Cuota ${x.c.n}/${x.l.installments}${x.c.def?' · aplazada':''} · capital ${cop(x.cap)} + interés ${cop(x.int)}</div></div><b>${cop(x.amt)}</b></div>`).join('')+`</div>`;
-  }).join(''):'<p class="sm">No hay cuotas por cobrar en los próximos 30 días.</p>';
+  }).join(''):'<p class="sm">No hay cuotas por cobrar en los próximos '+NEXT_DAYS+' días.</p>';
   open_('mWd');
 }
 
