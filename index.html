@@ -24,6 +24,7 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
 .row{display:flex;gap:8px}.row>*{flex:1}
 .tabs{display:flex;gap:6px;overflow:auto;margin:12px 0}.tabs button{background:#fff;color:var(--t);border:1px solid var(--b);white-space:nowrap}.tabs button.on{background:var(--n);color:#fff}
 .pill{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:700}
+.pill.pendb{background:#dbeafe;color:#1d4ed8}
 .active{background:#d1fae5;color:#065f46}.overdue{background:#fee2e2;color:#991b1b}.paid{background:#e2e8f0;color:#475569}
 .bar{height:6px;background:var(--b);border-radius:9px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--g)}
 .modal{position:fixed;inset:0;background:#0f172acc;display:none;align-items:center;justify-content:center;padding:12px;z-index:50}
@@ -382,7 +383,7 @@ function sched(l){
     return{n:i+1,date,amt:org[i],rest:need,k,part:ok?0:cov[i],def:false,orig:date,ip:ipay[i],int:int[i],extra:i>=l.installments,man:o};
   });
 }
-const CB={ok:['paid','Pagada'],late:['overdue','Vencida'],pend:['active','Pendiente']};
+const CB={ok:['paid','Pagada'],late:['overdue','Vencida'],pend:['pendb','Pendiente']};
 const LB={active:'Al día',overdue:'Vencido',paid:'Pagado'};
 const PL={diaria:'diarias',semanal:'semanales',quincenal:'quincenales','q5-20':'quincenales','q1-15':'quincenales','q15-30':'quincenales','q25-10':'quincenales',personalizada:'personalizadas',mensual:'mensuales'};
 
@@ -520,7 +521,7 @@ function ovModal(id,n){
   const dP=c.k==='ok'&&!c.int?'Ya está pagada':'Registra abono(s) por '+cop(pay)+' y baja el saldo'+(c.int?' (quita antes el interés pagado)':'');
   const dV=c.int?'Ya tiene el interés pagado':'Registra solo el interés de '+cop(intr)+'; el valor de la cuota pasa a una cuota nueva al final'+(plan.total>0?' (antes quita lo abonado a esta cuota)':'');
   const dN=plan.any?'Deja la cuota sin pagar'+(plan.total>0?': quita '+cop(plan.total)+' de abonos y sube el saldo':'')+(plan.ints.length?(plan.total>0?' y':':')+' quita el interés pagado':''):'Ya está pendiente';
-  const B=[['ok','✅ Pagada','#059669',dP],['late','🔴 Vencida','#dc2626',dV],['pend','🟡 Pendiente','#d97706',dN]];
+  const B=[['ok','✅ Pagada','#059669',dP],['late','💰 Pago de interés','#d97706',dV],['pend','🔵 Pendiente','#2563eb',dN]];
   $('ovb').innerHTML=B.map(([v,t,col,d])=>`<button style="width:100%;margin-top:6px;background:${col};text-align:left;line-height:1.25" onclick="setOv('${id}',${n},'${v}')">${t}<br><small style="font-weight:400;opacity:.95">${d}</small></button>`).join('');
   open_('mOv');
 }
@@ -538,7 +539,7 @@ async function setOv(id,n,v){
     }else{
       if(c.int)msg='La cuota ya tiene el interés pagado';
       else{l.payments=pls;const a=Math.round(l.principal*l.interestRate/100*(isQ(l.frequency)?.5:1));
-        l.payments.push({id:uid(),amount:a,date:today(),method:'Manual',note:'Cuota '+n+' vencida: abono de interés',kind:'interes',man:n});msg='Cuota '+n+': interés de '+cop(a)+' registrado, se suma una cuota al final'}
+        l.payments.push({id:uid(),amount:a,date:today(),method:'Manual',note:'Cuota '+n+': pago de interés',kind:'interes',man:n});msg='Cuota '+n+': interés de '+cop(a)+' registrado, se suma una cuota al final'}
     }
     close_('mOv');keep();render();hist(id);toast(msg);
     await push({action:'saveLoan',loan:l});
