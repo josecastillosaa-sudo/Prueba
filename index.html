@@ -145,7 +145,7 @@ body.locked>header,body.locked>main{visibility:hidden}
 <div class="modal" id="mHist"><div class="box">
   <div class="sp"><h3 id="hn" style="margin:0"></h3><button class="l" onclick="close_('mHist')">✕</button></div>
   <p class="sm" id="hs"></p><div id="hb"></div>
-  <div id="hnotes"></div><h4>Calendario de cuotas</h4><div id="hc"></div>
+  <div id="hnotes"></div><h4 style="margin-bottom:0">Calendario de cuotas</h4><p class="sm" style="margin:2px 0 6px">Toca una cuota para cambiar su estado a mano (✎ = marcada a mano).</p><div id="hc"></div>
   <h4>Abonos</h4><div id="hp"></div>
   <div class="row" style="margin-top:12px;flex-wrap:wrap">
     <button class="s" id="hw">📲 WhatsApp</button><button class="s" id="he">Editar</button><button class="d" id="hd">Eliminar</button>
@@ -235,6 +235,11 @@ body.locked>header,body.locked>main{visibility:hidden}
   <input id="pfb" type="password" placeholder="Nueva contraseña (mínimo 6)" style="margin-top:6px" autocomplete="new-password">
   <button class="s" style="width:100%;margin-top:8px" onclick="pfChangePw()">Cambiar contraseña</button>
   <button class="d" style="width:100%;margin-top:14px" onclick="logout()">Cerrar sesión</button>
+</div></div>
+<div class="modal" id="mOv"><div class="box">
+  <h3 id="ovt" style="margin:0 0 4px"></h3><p class="sm" id="ovs" style="margin-top:0"></p>
+  <div id="ovb"></div>
+  <button class="l" style="width:100%;margin-top:10px" onclick="close_('mOv')">Cancelar</button>
 </div></div>
 <div class="modal" id="mConf"><div class="box">
   <h3 id="cft"></h3><p class="sm" id="cfm"></p>
@@ -344,15 +349,18 @@ function st(l){
     ixp=io.reduce((a,p)=>a+Number(p.amount),0),k=io.length,rem=Math.max(0,l.totalAmount-paid);
   let label='active',next=null,due=0;
   if(rem<=0) label='paid';
+  else if(l.ov&&Object.keys(l.ov).length){const c=sched(l).find(x=>x.k!=='ok');if(!c)label='paid';else{next=c.date;due=c.rest;if(c.k==='late'||next<today())label='overdue'}}
   else{const al=alloc(l),f=al.cov.findIndex((c,i)=>al.amt[i]-c>0.5),n=f<0?l.installments-1:f;due=Math.max(0,al.amt[n]-al.cov[n]);next=dueDate(l,n+1);if(next<today())label='overdue'}
   return{paid,rem,label,next,ixp,k,due};
 }
 function sched(l){
-  const {amt,cov}=alloc(l),nd=(l.payments||[]).filter(p=>p.kind==='interes').length;
+  const {amt,cov}=alloc(l),nd=(l.payments||[]).filter(p=>p.kind==='interes').length,ov=l.ov||{};
   return amt.map((a,i)=>{
-    const need=Math.max(0,a-cov[i]),date=dueDate(l,i+1),ok=need<=0.5;
-    const k=ok?'ok':(date<today()?'late':'pend');
-    return{n:i+1,date:ok?dueDate(l,i+1,false):date,amt:a,rest:need,k,part:ok?0:cov[i],def:!ok&&nd>0,orig:dueDate(l,i+1,false)};
+    let need=Math.max(0,a-cov[i]);const date=dueDate(l,i+1),o=ov[i+1];
+    let ok=need<=0.5;
+    if(o==='ok'){ok=true;need=0}else if(o){ok=false;if(need<=0.5)need=a}     // estado puesto a mano
+    const k=ok?'ok':(o==='late'?'late':o==='pend'?'pend':(date<today()?'late':'pend'));
+    return{n:i+1,date:ok?dueDate(l,i+1,false):date,amt:a,rest:need,k,part:ok?0:cov[i],def:!ok&&nd>0,orig:dueDate(l,i+1,false),man:!!o,auto:ok?'ok':(date<today()?'late':'pend')};
   });
 }
 const CB={ok:['paid','Pagada'],late:['overdue','Vencida'],pend:['active','Pendiente']};
@@ -453,6 +461,23 @@ function delLoan(id){
   });
 }
 
+/* ---------- Estado manual de cada cuota ---------- */
+function ovModal(id,n){
+  const l=loans.find(x=>x.id===id),c=sched(l)[n-1],cur=(l.ov||{})[n];
+  $('ovt').textContent='Cuota '+n+'/'+l.installments+' · '+esc(l.clientName);
+  $('ovs').textContent='Vence '+c.date+' · '+cop(c.amt)+(cur?' · marcada a mano':' · estado automático: '+CB[c.auto][1]);
+  const B=[['ok','✅ Pagada','#059669'],['late','🔴 Vencida','#dc2626'],['pend','🟡 Pendiente','#d97706']];
+  $('ovb').innerHTML=B.map(([v,t,col])=>`<button style="width:100%;margin-top:6px;background:${col};${cur===v?'outline:3px solid #0f172a;':''}" onclick="setOv('${id}',${n},'${v}')">${t}${cur===v?' (actual)':''}</button>`).join('')
+    +(cur?`<button class="l" style="width:100%;margin-top:6px" onclick="setOv('${id}',${n},'')">↺ Volver al estado automático</button>`:'');
+  open_('mOv');
+}
+async function setOv(id,n,v){
+  const l=loans.find(x=>x.id===id);l.ov=l.ov||{};
+  if(v)l.ov[n]=v;else delete l.ov[n];
+  close_('mOv');keep();render();hist(id);toast(v?'Cuota '+n+' marcada: '+CB[v][1]:'Cuota '+n+' en automático');
+  await push({action:'saveLoan',loan:l});
+}
+
 /* ---------- Abonos e historial ---------- */
 function payModal(id){
   const l=loans.find(x=>x.id===id),s=st(l);
@@ -477,8 +502,8 @@ function hist(id){
   $('hb').innerHTML=`<div class="grid"><div class="card k"><span>Capital</span><b>${cop(l.principal)}</b></div>
     <div class="card k"><span>Total</span><b>${cop(l.totalAmount)}</b></div><div class="card k"><span>Saldo</span><b>${cop(s.rem)}</b></div></div>`;
   $('hnotes').innerHTML=l.notes?`<div class="card" style="margin:10px 0;background:#fffbeb">📝 <b>Notas</b><div style="white-space:pre-wrap;margin-top:4px">${esc(l.notes)}</div></div>`:'';
-  $('hc').innerHTML=sched(l).map(c=>`<div class="card sp" style="margin-bottom:6px"><div><b>Cuota ${c.n}/${l.installments}</b> · ${c.date}
-    <div class="sm">${cop(c.k==='ok'?c.amt:c.rest)}${c.part?' · abonado '+cop(c.part):''}${c.def?' · era '+c.orig:''}</div></div><div style="text-align:right">${c.def?'<span class="pill" style="background:#fef3c7;color:#92400e">Aplazada</span>'+' ':''}<span class="pill ${CB[c.k][0]}">${CB[c.k][1]}</span></div></div>`).join('');
+  $('hc').innerHTML=sched(l).map(c=>`<div class="card sp" style="margin-bottom:6px;cursor:pointer" onclick="ovModal('${l.id}',${c.n})"><div><b>Cuota ${c.n}/${l.installments}</b> · ${c.date}
+    <div class="sm">${cop(c.k==='ok'?c.amt:c.rest)}${c.part?' · abonado '+cop(c.part):''}${c.def?' · era '+c.orig:''}</div></div><div style="text-align:right">${c.def?'<span class="pill" style="background:#fef3c7;color:#92400e">Aplazada</span>'+' ':''}<span class="pill ${CB[c.k][0]}">${CB[c.k][1]}${c.man?' ✎':''}</span></div></div>`).join('');
   const ps=(l.payments||[]).slice().reverse();
   $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''} <span class="sm">${esc(p.method)}</span>
     <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div><button class="l" onclick="delPay('${l.id}','${p.id}')">🗑</button></div>`).join('')
