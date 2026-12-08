@@ -364,6 +364,7 @@ function alloc(l){
     let a=Number(p.amount);
     const x=Math.min(a,amt[f]-cov[f]);cov[f]+=x;a-=x;rec.parts[f]=x;                       // primero la cuota actual
     for(let j=amt.length-1;j>f&&a>0.5;j--){const y=Math.min(a,amt[j]-cov[j]);if(y>0){cov[j]+=y;a-=y;rec.tail.push(j);rec.parts[j]=y}} // sobrante: desde la última hacia atrás
+    rec.sur=rec.tail.reduce((q,j)=>q+rec.parts[j],0);rec.short=Math.max(0,amt[f]-cov[f]);
   });
   return{amt,cov,map,org,ipay,int};
 }
@@ -488,13 +489,33 @@ function delLoan(id){
 }
 
 /* ---------- Estado manual de cada cuota ---------- */
+function cleanPlan(l){               // abonos con diferencias de menos de $1.000 que descuadran las cuotas
+  const pays=(l.payments||[]).map(p=>({...p})),L={...l,payments:pays},ch=[];let net=0;
+  for(let g=0;g<400;g++){
+    const al=alloc(L),ord=pays.slice().sort(byDate).filter(p=>p.kind!=='interes');let hit=false;
+    for(let i=0;i<ord.length&&!hit;i++){
+      const p=ord[i],r=al.map[p.id];if(!r||r.f<0)continue;
+      if(r.sur>0.5&&r.sur<1000){p.amount=Math.round(Number(p.amount)-r.sur);net-=r.sur;ch.push(p.id);hit=true}
+      else if(r.short>0.5&&r.short<1000&&i<ord.length-1){p.amount=Math.round(Number(p.amount)+r.short);net+=r.short;ch.push(p.id);hit=true}
+    }
+    if(!hit)break;
+  }
+  return{pays,count:new Set(ch).size,net:Math.round(net)};
+}
+function cleanRes(id){
+  const l=loans.find(x=>x.id===id),pl=cleanPlan(l);if(!pl.count)return;
+  ask('¿Limpiar residuos?','Se ajustarán '+pl.count+' abono(s) para que las cuotas queden exactas (diferencia total '+(pl.net>=0?'+':'−')+cop(Math.abs(pl.net))+'). Después puedes corregir cualquiera con ✏️.',async()=>{
+    l.payments=pl.pays;keep();render();hist(id);toast('Residuos limpiados');await push({action:'saveLoan',loan:l});
+  });
+}
 function unPlan(l,n){                  // qué hay que quitar para que la cuota n quede sin pagar ni con interés
   const al=alloc(l),slot=n-1,plan={ints:[],red:{},total:0,real:false};
   (l.payments||[]).forEach(p=>{
     const r=al.map[p.id];if(!r)return;
     if(p.kind==='interes'){if(r.f===slot){plan.ints.push(p.id);if(!p.man)plan.real=true}return}
+    if(p.man&&r.f===slot){plan.red[p.id]=Number(p.amount);plan.total+=Number(p.amount)}      // abono creado por el botón Pagada: se puede revertir
   });
-  plan.any=plan.ints.length>0;                 // los abonos NUNCA se tocan desde estos botones
+  plan.any=plan.ints.length>0||plan.total>0;   // los abonos normales (Abonar) NUNCA se tocan desde estos botones
   return plan;
 }
 function applyPlan(l,plan){
@@ -518,8 +539,8 @@ function ovModal(id,n){
   $('ovt').textContent='Cuota '+n+'/'+tot(l)+' · '+esc(l.clientName);
   $('ovs').textContent='Vence '+c.date+' · '+cop(c.amt)+' · actual: '+cur+(c.man?' (marcada a mano)':'');
   const dP=c.k==='ok'&&!c.int?'Ya está pagada':'Registra abono(s) por '+cop(pay)+' y baja el saldo'+(c.int?' (quita antes el interés pagado)':'');
-  const dV=c.int?'Ya tiene el interés pagado':c.k==='ok'?'Ya está pagada con abonos':'Registra solo el interés de '+cop(intr)+'; el valor de la cuota pasa a una cuota nueva al final'+(plan.total>0?' (antes quita lo abonado a esta cuota)':'');
-  const dN=plan.any?'Quita el pago de interés y la cuota vuelve a su lugar. No toca los abonos ni las demás cuotas':c.k==='ok'?'Está pagada con abonos: para cambiarla elimina ese abono en la lista de abonos':'Ya está pendiente';
+  const dV=c.int?'Ya tiene el interés pagado':c.k==='ok'&&!plan.any?'Ya está pagada con abonos':'Registra solo el interés de '+cop(intr)+'; el valor de la cuota pasa a una cuota nueva al final'+(plan.total>0?' (antes quita lo abonado a esta cuota)':'');
+  const dN=plan.any?'Revierte lo marcado a mano (el pago de interés o el abono de «Pagada») y la cuota vuelve a pendiente. No toca los abonos normales ni las demás cuotas':c.k==='ok'?'Está pagada con abonos: para cambiarla elimina ese abono en la lista de abonos':'Ya está pendiente';
   const B=[['ok','✅ Pagada','#059669',dP],['late','💰 Pago de interés','#d97706',dV],['pend','🔵 Pendiente','#2563eb',dN]];
   $('ovb').innerHTML=B.map(([v,t,col,d])=>`<button style="width:100%;margin-top:6px;background:${col};text-align:left;line-height:1.25" onclick="setOv('${id}',${n},'${v}')">${t}<br><small style="font-weight:400;opacity:.95">${d}</small></button>`).join('');
   open_('mOv');
@@ -537,7 +558,7 @@ async function setOv(id,n,v){
         else{as.forEach(a=>l.payments.push({id:uid(),amount:a,date:today(),method:'Manual',note:'Cuota '+n+' marcada como pagada',kind:'cuota',man:n}));msg='Cuota '+n+' pagada: abono de '+cop(amt)}}
     }else{
       if(c.int)msg='La cuota ya tiene el interés pagado';
-      else if(c.k==='ok')msg='La cuota ya está pagada con abonos';
+      else if(c.k==='ok'&&!plan.any)msg='La cuota ya está pagada con abonos';
       else{l.payments=pls;const a=Math.round(l.principal*l.interestRate/100*(isQ(l.frequency)?.5:1));
         l.payments.push({id:uid(),amount:a,date:today(),method:'Manual',note:'Cuota '+n+': pago de interés',kind:'interes',man:n});msg='Cuota '+n+': interés de '+cop(a)+' registrado, se suma una cuota al final'}
     }
@@ -545,7 +566,7 @@ async function setOv(id,n,v){
     await push({action:'saveLoan',loan:l});
   };
   const needs=(v==='pend'&&plan.any)||(v==='ok'&&c.int);
-  if(needs&&plan.real){close_('mOv');ask('¿Cambiar la cuota '+n+'?','Se quitará el pago de interés de esta cuota. Los abonos no cambian.',go);return}
+  if(needs&&plan.real){close_('mOv');ask('¿Cambiar la cuota '+n+'?','Se quitará lo marcado a mano en esta cuota. Los abonos normales no cambian.',go);return}
   await go();
 }
 
@@ -588,6 +609,7 @@ function hist(id){
   $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''} <span class="sm">${esc(p.method)}${p.man?' ✎':''}</span>
     <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div><div style="display:flex;gap:6px"><button class="l" onclick="editPay('${l.id}','${p.id}')">✏️</button><button class="l" onclick="delPay('${l.id}','${p.id}')">🗑</button></div></div>`).join('')
     :'<p class="sm">Aún no hay abonos.</p>';
+  {const cp=cleanPlan(l);if(cp.count)$('hp').innerHTML=`<div class="card" style="margin-bottom:8px;background:#fef3c7;border:1px solid #fcd34d"><div class="sm" style="color:#92400e">⚠️ ${cp.count} abono${cp.count===1?'':'s'} con diferencias de menos de $1.000 están descuadrando las cuotas.</div><button style="width:100%;margin-top:6px;background:#d97706" onclick="cleanRes('${l.id}')">🧹 Limpiar residuos</button></div>`+$('hp').innerHTML}
   $('hw').onclick=()=>wa(id);$('he').onclick=()=>editLoan(id);$('hd').onclick=()=>delLoan(id);open_('mHist');
 }
 function delPay(lid,pid){
