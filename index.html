@@ -40,16 +40,15 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
 .tb{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}.tb th{color:var(--m);font-weight:600}
 .tb td,.tb th{padding:6px 3px;border-bottom:1px solid var(--b);text-align:right;vertical-align:middle}.tb td:first-child,.tb th:first-child{text-align:left}
 #kpis>.k{border-width:1px}
-#kpis>.k:nth-child(1){background:#e0f2fe;border-color:#bae6fd}
-#kpis>.k:nth-child(2){background:#ede9fe;border-color:#ddd6fe}
-#kpis>.k:nth-child(3){background:#fef3c7;border-color:#fde68a}
-#kpis>.k:nth-child(4){background:#dcfce7;border-color:#bbf7d0}
-#kpis>.k:nth-child(5){background:#ccfbf1;border-color:#99f6e4}
-#kpis>.k:nth-child(6){background:#e0e7ff;border-color:#c7d2fe}
-#kpis>.k:nth-child(7){background:#fce7f3;border-color:#fbcfe8}
-#kpis>.k:nth-child(8){background:#ffedd5;border-color:#fed7aa}
-#kpis>.k:nth-child(9){background:#ecfccb;border-color:#d9f99d}
-#kpis>.k:nth-child(10){background:#f1f5f9;border-color:#e2e8f0}
+#kpis>.k[data-k="1"]{background:#e0f2fe;border-color:#bae6fd}
+#kpis>.k[data-k="2"]{background:#ede9fe;border-color:#ddd6fe}
+#kpis>.k[data-k="3"]{background:#fef3c7;border-color:#fde68a}
+#kpis>.k[data-k="5"]{background:#ccfbf1;border-color:#99f6e4}
+#kpis>.k[data-k="6"]{background:#e0e7ff;border-color:#c7d2fe}
+#kpis>.k[data-k="7"]{background:#fce7f3;border-color:#fbcfe8}
+#kpis>.k[data-k="8"]{background:#ffedd5;border-color:#fed7aa}
+#kpis>.k[data-k="9"]{background:#ecfccb;border-color:#d9f99d}
+#kpis>.k[data-k="10"]{background:#f1f5f9;border-color:#e2e8f0}
 body.locked>header,body.locked>main{visibility:hidden}
 #lock label{text-align:left;color:#94a3b8}
 #alert{display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:12px;padding:10px;margin-bottom:10px;font-weight:600}
@@ -70,18 +69,20 @@ body.locked>header,body.locked>main{visibility:hidden}
 
 <main>
   <div id="alert"></div>
+  <div class="card" style="cursor:pointer;background:#dcfce7;border:1px solid #86efac;margin-bottom:10px" onclick="kpiNext()">
+    <div class="sm" style="color:#166534">📅 Próximo a cobrar · próximos 30 días</div>
+    <b id="knx" style="font-size:26px;display:block;margin-top:2px">$0</b><div class="sm" id="knxd" style="color:#166534"></div></div>
   <p class="sm" style="margin:0 0 6px">Toca una casilla para ver de dónde sale cada cantidad.</p>
   <div class="grid" id="kpis">
-    <div class="card k" style="cursor:pointer" onclick="kpi(1)"><span>Capital en la calle</span><b id="k1">$0</b></div>
-    <div class="card k" style="cursor:pointer" onclick="kpi(2)"><span>Préstamos activos</span><b id="k2">0</b></div>
-    <div class="card k" style="cursor:pointer" onclick="kpi(3)"><span>Por cobrar</span><b id="k3">$0</b></div>
-    <div class="card k" style="cursor:pointer" onclick="kpi(4)"><span>Capital recuperado</span><b id="k4">$0</b></div>
-    <div class="card k" style="cursor:pointer" onclick="kpi(5)"><span>Interés ganado</span><b id="k5">$0</b></div>
-    <div class="card k" style="cursor:pointer" onclick="kpi(6)"><span>Interés proyectado</span><b id="k6">$0</b></div>
-    <div class="card k" style="cursor:pointer" onclick="kpi(7)"><span>Mi ganancia cobrada</span><b id="k7">$0</b></div>
-    <div class="card k" style="cursor:pointer" onclick="kpi(8)"><span>Mi ganancia por cobrar</span><b id="k8">$0</b></div>
-    <div class="card k" style="cursor:pointer" onclick="kpi(9)"><span>Mi ganancia pendiente por retirar 👆</span><b id="k9">$0</b></div>
-    <div class="card k" style="cursor:pointer" onclick="kpi(10)"><span>Préstamos realizados</span><b id="k10">0</b></div>
+    <div class="card k" style="cursor:pointer" onclick="kpi(1)" data-k="1"><span>Capital en la calle</span><b id="k1">$0</b></div>
+    <div class="card k" style="cursor:pointer" onclick="kpi(2)" data-k="2"><span>Préstamos activos</span><b id="k2">0</b></div>
+    <div class="card k" style="cursor:pointer" onclick="kpi(3)" data-k="3"><span>Por cobrar</span><b id="k3">$0</b></div>
+    <div class="card k" style="cursor:pointer" onclick="kpi(5)" data-k="5"><span>Interés ganado</span><b id="k5">$0</b></div>
+    <div class="card k" style="cursor:pointer" onclick="kpi(6)" data-k="6"><span>Interés proyectado</span><b id="k6">$0</b></div>
+    <div class="card k" style="cursor:pointer" onclick="kpi(7)" data-k="7"><span>Mi ganancia cobrada</span><b id="k7">$0</b></div>
+    <div class="card k" style="cursor:pointer" onclick="kpi(8)" data-k="8"><span>Mi ganancia por cobrar</span><b id="k8">$0</b></div>
+    <div class="card k" style="cursor:pointer" onclick="kpi(9)" data-k="9"><span>Mi ganancia pendiente por retirar 👆</span><b id="k9">$0</b></div>
+    <div class="card k" style="cursor:pointer" onclick="kpi(10)" data-k="10"><span>Préstamos realizados</span><b id="k10">0</b></div>
   </div>
   <div style="margin-top:12px"><input id="q" placeholder="Buscar cliente o teléfono…" oninput="render()"></div>
   <div class="tabs" id="tabs"></div>
@@ -116,7 +117,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <div class="row"><div><label>Capital</label><input id="fa" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoney(this);calc()"></div>
   <div><label>Interés mensual %</label><input id="fi" type="number" min="0" value="20" oninput="calc()"></div></div>
   <div class="row"><div><label>Cuotas</label><input id="fc" type="number" min="1" value="1" oninput="calc()"></div>
-  <div><label>Periodo de las cuotas</label><select id="ff" onchange="autoFirst();calc()"><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="mensual" selected>Mensual</option></select></div></div>
+  <div><label>Periodo de las cuotas</label><select id="ff" onchange="autoFirst();calc()"><option value="q5-20">Quincena 05-20</option><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="mensual" selected>Mensual</option></select></div></div>
   <label>Mi ganancia (% del interés)</label><input id="fg" type="number" min="0" max="100" step="1" value="100" oninput="calc()">
   <label>Meses del préstamo (para el interés)</label><input id="fm" type="number" min="0.5" step="0.5" oninput="this.dataset.t=1;calc()">
   <label>Fecha de inicio del préstamo</label><input id="fd" type="date" onchange="autoFirst();calc()">
@@ -156,6 +157,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <div class="sp"><button class="l" onclick="calMonth(-1)">‹</button><b id="cmt"></b><button class="l" onclick="calMonth(1)">›</button></div>
   <div class="cal" id="cg"></div>
   <h4 id="cdt" style="margin:14px 0 6px"></h4><div id="cl"></div>
+  <div class="card" id="cmt2" style="margin-top:10px;background:#dcfce7;border:1px solid #86efac"></div>
   <button class="l" style="width:100%;margin-top:10px" onclick="close_('mCal')">Cerrar</button>
 </div></div>
 
@@ -173,7 +175,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <label>Interés mensual %</label><input id="si" type="number" min="0" step="0.5" oninput="simRender()">
   <p class="sm" id="sih" style="margin:4px 0 0"></p>
   <label>Periodo de las cuotas</label>
-  <select id="sp" onchange="simRender()"><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="mensual" selected>Mensual</option></select>
+  <select id="sp" onchange="simRender()"><option value="q5-20">Quincena 05-20</option><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="mensual" selected>Mensual</option></select>
   <div class="row"><div><label>Número de cuotas</label><input id="scu" type="number" min="1" max="60" oninput="simRender()"></div>
   <div><label>Fecha de inicio</label><input id="sd" type="date" oninput="simRender()"></div></div>
   <label>Nombre del cliente (opcional, para el PDF)</label><input id="snm" placeholder="Ej. María Pérez">
@@ -191,6 +193,16 @@ body.locked>header,body.locked>main{visibility:hidden}
 <div class="modal" id="mCe"><div class="box">
   <h3 id="cet">Nuevo cliente</h3><input type="hidden" id="cei">
   <label>Nombre</label><input id="cen"><label>Teléfono</label><input id="cep" inputmode="tel">
+  <h4 style="margin:14px 0 0">Datos del cliente</h4>
+  <label>Cédula</label><input id="cecd" inputmode="numeric">
+  <label>Dirección</label><input id="cedr">
+  <label>Número de cuenta</label><input id="cecu" inputmode="numeric">
+  <h4 style="margin:14px 0 0">Referencia familiar</h4>
+  <label>Nombre</label><input id="crn" autocomplete="off">
+  <label>Parentesco</label><input id="crp" placeholder="Ej. madre, hermano, esposa">
+  <label>Cédula</label><input id="crc" inputmode="numeric">
+  <label>Dirección</label><input id="crd">
+  <label>Celular</label><input id="crl" inputmode="tel">
   <label>Notas</label><textarea id="ceo" rows="2"></textarea>
   <div class="row" style="margin-top:12px"><button class="l" onclick="close_('mCe')">Cancelar</button><button onclick="cliSave()">Guardar</button></div>
   <button class="d" id="ced" style="width:100%;margin-top:8px;display:none" onclick="cliDel()">Eliminar cliente</button>
@@ -291,9 +303,9 @@ async function load(){
 
 /* ---------- Cálculos ---------- */
 const PD={diaria:1,semanal:7,quincenal:15};
-const QP={'q1-15':[1,15],'q15-30':[15,30],'q25-10':[10,25]};
+const QP={'q5-20':[5,20],'q1-15':[1,15],'q15-30':[15,30],'q25-10':[10,25]};
 const isQ=f=>f==='quincenal'||/^q\d/.test(f);
-const FL=f=>({'q1-15':'Quincena 1-15','q15-30':'Quincena 15-30','q25-10':'Quincena 25-10',mensual:'Mensual',quincenal:'Quincena (cada 15 días)',personalizada:'Fechas personalizadas'})[f]||f;
+const FL=f=>({'q5-20':'Quincena 05-20','q1-15':'Quincena 1-15','q15-30':'Quincena 15-30','q25-10':'Quincena 25-10',mensual:'Mensual',quincenal:'Quincena (cada 15 días)',personalizada:'Fechas personalizadas'})[f]||f;
 function nextQ(s,pat){            // siguiente día de pago de la quincena, estrictamente después de s
   const [y0,m0,d0]=s.split('-').map(Number);
   for(let k=0;k<3;k++){
@@ -345,7 +357,7 @@ function sched(l){
 }
 const CB={ok:['paid','Pagada'],late:['overdue','Vencida'],pend:['active','Pendiente']};
 const LB={active:'Al día',overdue:'Vencido',paid:'Pagado'};
-const PL={diaria:'diarias',semanal:'semanales',quincenal:'quincenales','q1-15':'quincenales','q15-30':'quincenales','q25-10':'quincenales',personalizada:'personalizadas',mensual:'mensuales'};
+const PL={diaria:'diarias',semanal:'semanales',quincenal:'quincenales','q5-20':'quincenales','q1-15':'quincenales','q15-30':'quincenales','q25-10':'quincenales',personalizada:'personalizadas',mensual:'mensuales'};
 
 /* ---------- Render ---------- */
 function setFilter(f){filter=f;render()}
@@ -355,7 +367,8 @@ function render(){
   S.forEach(({l,s})=>{if(s.label!=='paid'){ap+=l.principal;ac++;pe+=s.rem}
     const cov=Math.min(s.paid,l.totalAmount),e=l.totalAmount>0?cov*(l.totalAmount-l.principal)/l.totalAmount:0;rc+=cov-e;ie+=e;ip+=(l.totalAmount-l.principal)-e;ge+=e*pp(l)/100;gp+=((l.totalAmount-l.principal)-e)*pp(l)/100;ie+=s.ixp;ge+=s.ixp*pp(l)/100});
   $('k1').textContent=cop(ap);$('k2').textContent=ac;$('k3').textContent=cop(pe);
-  $('k4').textContent=cop(rc);$('k5').textContent=cop(ie);$('k6').textContent=cop(ip);$('k8').textContent=cop(gp);const W=wal();$('k7').textContent=cop(W.w);$('k9').textContent=cop(W.pend);$('k10').textContent=loans.length;
+  $('k5').textContent=cop(ie);$('k6').textContent=cop(ip);$('k8').textContent=cop(gp);const W=wal();$('k7').textContent=cop(W.w);$('k9').textContent=cop(W.pend);$('k10').textContent=loans.length;
+  const nx=nextDue(30);$('knx').textContent=cop(nx.total);$('knxd').textContent=nx.items.length?`${nx.items.length} cuota${nx.items.length===1?'':'s'} · capital ${cop(nx.cap)} + interés ${cop(nx.int)}`:'Sin cuotas por cobrar en los próximos 30 días';
   const cnt=f=>S.filter(x=>f==='all'||x.s.label===f).length, od=cnt('overdue');
   $('alert').style.display=od?'block':'none';$('alert').textContent=`⚠️ ${od} préstamo${od>1?'s':''} con pago vencido`;
   $('tabs').innerHTML=[['all','Todos'],['active','Al día'],['overdue','Vencidos'],['paid','Pagados']]
@@ -505,12 +518,16 @@ function cal(){
   }
   $('cg').innerHTML=h;
   const it=csel?(map[csel]||[]):[];
-  $('cdt').textContent=csel?'Cuotas del '+csel:'Selecciona un día';
+  const dsum=it.filter(x=>x.c.k!=='ok').reduce((a,x)=>a+x.c.rest,0);
+  $('cdt').textContent=csel?'Cuotas del '+csel+(dsum?' · por cobrar '+cop(dsum):''):'Selecciona un día';
   $('cl').innerHTML=it.length?it.map(({l,c})=>`<div class="card sp" style="margin-bottom:6px"><div><b>${esc(l.clientName)}</b>
     <div class="sm">Cuota ${c.n}/${l.installments} · ${cop(c.k==='ok'?c.amt:c.rest)}${l.notes?' · 📝 '+esc(l.notes):''}</div></div>
     <div style="text-align:right">${c.def?'<span class="pill" style="background:#fef3c7;color:#92400e">Aplazada</span>'+' ':''}<span class="pill ${CB[c.k][0]}">${CB[c.k][1]}</span>
     ${c.k!=='ok'?`<div><button style="margin-top:4px;padding:5px 9px" onclick="close_('mCal');payModal('${l.id}')">Abonar</button></div>`:''}</div></div>`).join('')
     :'<p class="sm">No hay cuotas este día.</p>';
+  const pre=`${y}-${p2(m+1)}-`,mp=Object.keys(map).filter(d=>d.startsWith(pre)).flatMap(d=>map[d]).filter(x=>x.c.k!=='ok');
+  const tot=mp.reduce((a,x)=>a+x.c.rest,0),lt=mp.filter(x=>x.c.k==='late').reduce((a,x)=>a+x.c.rest,0);
+  $('cmt2').innerHTML=`<div class="sm" style="color:#166534;text-transform:capitalize">Próximo a cobrar en ${cm.toLocaleDateString('es-CO',{month:'long'})}</div><b style="font-size:20px">${cop(tot)}</b> <span class="sm">· ${mp.length} cuota${mp.length===1?'':'s'}${lt?' · vencido '+cop(lt):''}</span>`;
 }
 
 /* ---------- Simulador de opciones (1 a 20 cuotas) ---------- */
@@ -588,32 +605,42 @@ function cliStats(c){
 }
 function openCli(){$('clq').value='';cliRender();open_('mCli')}
 function cliRender(){
-  const q=nk($('clq').value),list=clients.filter(c=>!q||nk(c.name+' '+c.phone).includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+  const q=nk($('clq').value),list=clients.filter(c=>!q||nk(c.name+' '+c.phone+' '+(c.cedula||'')).includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
   $('cln').textContent=`${clients.length} cliente${clients.length===1?'':'s'} · ${loans.length} préstamo${loans.length===1?'':'s'} realizado${loans.length===1?'':'s'} en total`;
-  $('cll').innerHTML=list.length?list.map(c=>{const t=cliStats(c);return `<div class="card" style="margin-bottom:8px">
+  $('cll').innerHTML=list.length?list.map(c=>{
+    const t=cliStats(c),r=c.ref||{},hasRef=r.nombre||r.parentesco||r.cedula||r.direccion||r.celular;
+    const row=(k,v)=>v?`<div><span style="color:var(--m)">${k}:</span> ${esc(v)}</div>`:'';
+    return `<div class="card" style="margin-bottom:8px">
     <div class="sp"><b>${esc(c.name)}</b><span class="pill active">${t.n} préstamo${t.n===1?'':'s'}</span></div>
     <div class="sm">${esc(c.phone)||'Sin teléfono'}${c.notes?' · 📝 '+esc(c.notes):''}</div>
-    <div class="sm">Activos ${t.act} · Prestado ${cop(t.lent)}</div>
+    <div class="sm" style="margin-top:4px">${row('Cédula',c.cedula)}${row('Dirección',c.direccion)}${row('Cuenta',c.cuenta)}</div>
+    ${hasRef?`<details class="sm" style="margin-top:4px"><summary>👪 Referencia familiar${r.nombre?': '+esc(r.nombre):''}</summary>
+      ${row('Nombre',r.nombre)}${row('Parentesco',r.parentesco)}${row('Cédula',r.cedula)}${row('Dirección',r.direccion)}${row('Celular',r.celular)}</details>`:''}
+    <div class="sm" style="margin-top:4px">Activos ${t.act} · Prestado ${cop(t.lent)}</div>
     <div class="row" style="margin-top:8px"><button style="padding:7px" onclick="cliLoan('${c.id}')">Nuevo préstamo</button><button class="s" style="padding:7px" onclick="cliEdit('${c.id}')">Editar</button></div></div>`}).join('')
     :'<p class="sm">No hay clientes para mostrar.</p>';
 }
 function cliEdit(id){
-  const c=clients.find(x=>x.id===id),t=c?cliStats(c).n:0;
-  $('cet').textContent=c?'Editar cliente':'Nuevo cliente';$('cei').value=c?c.id:'';
-  $('cen').value=c?c.name:'';$('cep').value=c?c.phone:'';$('ceo').value=c?(c.notes||''):'';
-  $('ced').style.display=c&&!t?'':'none';open_('mCe');
+  const c=clients.find(x=>x.id===id)||{},t=c.id?cliStats(c).n:0,r=c.ref||{};
+  $('cet').textContent=c.id?'Editar cliente':'Nuevo cliente';$('cei').value=c.id||'';
+  $('cen').value=c.name||'';$('cep').value=c.phone||'';$('ceo').value=c.notes||'';
+  $('cecd').value=c.cedula||'';$('cedr').value=c.direccion||'';$('cecu').value=c.cuenta||'';
+  $('crn').value=r.nombre||'';$('crp').value=r.parentesco||'';$('crc').value=r.cedula||'';$('crd').value=r.direccion||'';$('crl').value=r.celular||'';
+  $('ced').style.display=c.id&&!t?'':'none';open_('mCe');
 }
 async function cliSave(){
-  const id=$('cei').value,name=$('cen').value.trim(),phone=$('cep').value.trim(),notes=$('ceo').value.trim();
+  const id=$('cei').value,name=$('cen').value.trim(),phone=$('cep').value.trim();
   if(!name){toast('Escribe el nombre');return}
   if(clients.find(x=>nk(x.name)===nk(name)&&x.id!==id)){toast('Ya existe un cliente con ese nombre');return}
+  const data={name,phone,notes:$('ceo').value.trim(),cedula:$('cecd').value.trim(),direccion:$('cedr').value.trim(),cuenta:$('cecu').value.trim(),
+    ref:{nombre:$('crn').value.trim(),parentesco:$('crp').value.trim(),cedula:$('crc').value.trim(),direccion:$('crd').value.trim(),celular:$('crl').value.trim()}};
   const c=clients.find(x=>x.id===id);
   if(c){
     const old=c.name,chg=[];
     loans.forEach(l=>{if(nk(l.clientName)===nk(old)&&(l.clientName!==name||l.clientPhone!==phone)){l.clientName=name;l.clientPhone=phone;chg.push(l)}});
-    Object.assign(c,{name,phone,notes});keep();
+    Object.assign(c,data);keep();
     for(const l of chg)await push({action:'saveLoan',loan:l});
-  }else clients.push({id:uid(),name,phone,notes});
+  }else clients.push({id:uid(),...data});
   keepCli();fillDL();close_('mCe');cliRender();render();toast('Cliente guardado');pushCli();
 }
 function cliDel(){
@@ -622,6 +649,7 @@ function cliDel(){
     clients=clients.filter(x=>x.id!==id);keepCli();fillDL();close_('mCe');cliRender();pushCli();
   });
 }
+
 function cliLoan(id){
   const c=clients.find(x=>x.id===id);close_('mCli');newLoan();
   $('fn').value=c.name;$('fp').value=c.phone||'';pickCli();
@@ -695,6 +723,33 @@ function wdDetail(type,month){       // detalle por cliente y cuota
 function toggleWd(id){if(wd[id])delete wd[id];else wd[id]={date:today()};keepWd();render();walRender();pushWd()}
 function markMonth(k){wal().E.filter(e=>e.k===k&&!wd[e.id]).forEach(e=>{wd[e.id]={date:today()}});keepWd();render();walRender();pushWd()}
 
+/* ---------- Próximo a cobrar ---------- */
+function nextDue(days){              // cuotas pendientes con fecha entre hoy y hoy + días (sin contar las vencidas)
+  const t0=today(),t1=addP(t0,'diaria',days),items=[];
+  loans.forEach(l=>{
+    if(st(l).label==='paid')return;
+    const ratio=l.totalAmount>0?l.principal/l.totalAmount:1;
+    sched(l).forEach(c=>{
+      if(c.k==='ok'||c.date<t0||c.date>t1)return;
+      items.push({l,c,amt:c.rest,cap:c.rest*ratio,int:c.rest*(1-ratio)});
+    });
+  });
+  const sum=k=>items.reduce((a,x)=>a+x[k],0);
+  return{t0,t1,items,total:sum('amt'),cap:sum('cap'),int:sum('int')};
+}
+function kpiNext(){
+  const nx=nextDue(30),byD={};
+  nx.items.forEach(x=>(byD[x.c.date]=byD[x.c.date]||[]).push(x));
+  $('wdt').textContent='Próximo a cobrar (30 días)';
+  $('wds').innerHTML=`Cuotas pendientes con fecha del ${nx.t0} al ${nx.t1}. No incluye las ya vencidas.<br>${nx.items.length} cuota${nx.items.length===1?'':'s'} · Total <b>${cop(nx.total)}</b><br>Capital ${cop(nx.cap)} · Interés ${cop(nx.int)}`;
+  $('wdl').innerHTML=nx.items.length?Object.keys(byD).sort().map(d=>{
+    const L=byD[d];
+    return `<div style="margin-bottom:10px"><div class="sp"><b>${d}</b><span class="sm">${cop(L.reduce((a,x)=>a+x.amt,0))}</span></div>`+
+      L.map(x=>`<div class="card sp" style="margin-top:6px"><div><b>${esc(x.l.clientName)}</b><div class="sm">Cuota ${x.c.n}/${x.l.installments}${x.c.def?' · aplazada':''} · capital ${cop(x.cap)} + interés ${cop(x.int)}</div></div><b>${cop(x.amt)}</b></div>`).join('')+`</div>`;
+  }).join(''):'<p class="sm">No hay cuotas por cobrar en los próximos 30 días.</p>';
+  open_('mWd');
+}
+
 /* ---------- Detalle de cada casilla ---------- */
 function fig(l){
   const s=st(l),I=l.totalAmount-l.principal,cov=Math.min(s.paid,l.totalAmount),e=l.totalAmount>0?cov*I/l.totalAmount:0,g=pp(l)/100;
@@ -709,7 +764,6 @@ function kpi(n){
     if(n===1&&f.active)add(x,l.principal,`Prestado el ${l.startDate} · total a pagar ${cop(l.totalAmount)}`);
     if(n===2&&f.active)add(x,f.s.rem,`Saldo por pagar · ${f.s.next?'próxima cuota '+f.s.next:''}`);
     if(n===3&&f.active)add(x,f.s.rem,`Total ${cop(l.totalAmount)} − abonado ${cop(f.s.paid)}`);
-    if(n===4)add(x,f.prin,`De ${cop(f.cov)} abonados, esta parte es capital`);
     if(n===5)add(x,f.intE,`Interés de las cuotas ${cop(f.e)}${f.s.ixp?' + pagos de solo interés '+cop(f.s.ixp):''}`);
     if(n===6)add(x,f.intP,`Interés total ${cop(f.I)} − cobrado en cuotas ${cop(f.e)}`);
     if(n===8)add(x,f.gP,`${pp(l)}% del interés que falta (${cop(f.intP)})`);
@@ -718,7 +772,6 @@ function kpi(n){
   ({1:()=>{title='Capital en la calle';note='Capital prestado de los préstamos que aún no están pagados.'},
     2:()=>{title='Préstamos activos';note='Préstamos que todavía tienen saldo por pagar.'},
     3:()=>{title='Por cobrar';note='Lo que falta por pagar de los préstamos activos (capital + interés).'},
-    4:()=>{title='Capital recuperado';note='Parte de lo abonado que corresponde al capital prestado.'},
     5:()=>{title='Interés ganado';note='Parte de lo abonado que corresponde a interés, más los pagos de solo interés.'},
     6:()=>{title='Interés proyectado';note='Interés que aún falta por cobrar.'},
     8:()=>{title='Mi ganancia por cobrar';note='Tu porcentaje sobre el interés que aún falta por cobrar.'},
