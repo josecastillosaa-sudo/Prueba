@@ -489,6 +489,17 @@ function delLoan(id){
 }
 
 /* ---------- Estado manual de cada cuota ---------- */
+function payDeltas(l){                // diferencia (<$1.000) de cada abono respecto al monto que dejaría las cuotas exactas
+  const al=alloc(l),ord=(l.payments||[]).slice().sort(byDate).filter(p=>p.kind!=='interes'),D={};
+  ord.forEach((p,i)=>{const r=al.map[p.id];if(!r||r.f<0)return;
+    if(r.sur>0.5&&r.sur<1000)D[p.id]=-Math.round(r.sur);
+    else if(r.short>0.5&&r.short<1000&&i<ord.length-1)D[p.id]=Math.round(r.short)});
+  return D;
+}
+async function fixPay(lid,pid){          // un toque: deja ese abono en el monto exacto
+  const l=loans.find(x=>x.id===lid),p=(l.payments||[]).find(x=>x.id===pid),d=payDeltas(l)[pid];if(!p||!d)return;
+  p.amount=Math.round(Number(p.amount)+d);keep();render();hist(lid);toast('Abono ajustado a '+cop(p.amount));await push({action:'saveLoan',loan:l});
+}
 function cleanPlan(l){               // abonos con diferencias de menos de $1.000 que descuadran las cuotas
   const pays=(l.payments||[]).map(p=>({...p})),L={...l,payments:pays},ch=[];let net=0;
   for(let g=0;g<400;g++){
@@ -580,7 +591,8 @@ function editPay(lid,pid){            // corregir el monto, fecha o nota de un a
   const l=loans.find(x=>x.id===lid),p=(l.payments||[]).find(x=>x.id===pid);if(!p)return;
   $('pid').value=lid;$('pedit').value=pid;$('pt').textContent='Editar abono';$('pinfo').textContent=`${l.clientName} · Saldo ${cop(st(l).rem)}`;
   $('pk').value=p.kind==='interes'?'interes':'cuota';$('pkh').style.display=p.kind==='interes'?'':'none';
-  $('pa').value=fmtNum(p.amount);$('pd').value=p.date;$('pm').value=p.method||'Efectivo';$('pn').value=p.note||'';open_('mPay');
+  const d=payDeltas(l)[p.id]||0;if(d)$('pinfo').textContent+=` · Monto exacto sugerido: ${cop(Number(p.amount)+d)} (quita el residuo de ${cop(Math.abs(d))})`;
+  $('pa').value=fmtNum(Number(p.amount)+d);$('pd').value=p.date;$('pm').value=p.method||'Efectivo';$('pn').value=p.note||'';open_('mPay');
 }
 function kindChange(){
   const l=loans.find(x=>x.id===$('pid').value),s=st(l),i=$('pk').value==='interes';
@@ -605,9 +617,9 @@ function hist(id){
   $('hnotes').innerHTML=l.notes?`<div class="card" style="margin:10px 0;background:#fffbeb">📝 <b>Notas</b><div style="white-space:pre-wrap;margin-top:4px">${esc(l.notes)}</div></div>`:'';
   $('hc').innerHTML=sched(l).map(c=>`<div class="card sp" style="margin-bottom:6px;cursor:pointer" onclick="ovModal('${l.id}',${c.n})"><div><b>Cuota ${c.n}/${tot(l)}</b> · ${c.date}${c.extra?' <span class="sm">(cuota extra)</span>':''}
     <div class="sm">${c.int?'Su valor '+cop(c.amt)+' pasó a una cuota nueva al final':cop(c.k==='ok'?c.amt:c.rest)+(c.part?' · abonado '+cop(c.part):'')}</div></div><div style="text-align:right">${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés pagado ${cop(c.ip)}${c.man?' ✎':''}</span>`:`<span class="pill ${CB[c.k][0]}">${CB[c.k][1]}${c.man?' ✎':''}</span>`}</div></div>`).join('');
-  const ps=(l.payments||[]).slice().reverse();
-  $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''} <span class="sm">${esc(p.method)}${p.man?' ✎':''}</span>
-    <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div><div style="display:flex;gap:6px"><button class="l" onclick="editPay('${l.id}','${p.id}')">✏️</button><button class="l" onclick="delPay('${l.id}','${p.id}')">🗑</button></div></div>`).join('')
+  const ps=(l.payments||[]).slice().reverse(),DL=payDeltas(l);
+  $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${DL[p.id]?`<span class="pill" style="background:#fee2e2;color:#b91c1c">residuo ${DL[p.id]>0?'+':'−'}${cop(Math.abs(DL[p.id]))}</span>`:''} ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''} <span class="sm">${esc(p.method)}${p.man?' ✎':''}</span>
+    <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div><div style="display:flex;gap:6px">${DL[p.id]?`<button class="l" title="Dejar exacto" onclick="fixPay('${l.id}','${p.id}')">🧹</button>`:''}<button class="l" onclick="editPay('${l.id}','${p.id}')">✏️</button><button class="l" onclick="delPay('${l.id}','${p.id}')">🗑</button></div></div>`).join('')
     :'<p class="sm">Aún no hay abonos.</p>';
   {const cp=cleanPlan(l);if(cp.count)$('hp').innerHTML=`<div class="card" style="margin-bottom:8px;background:#fef3c7;border:1px solid #fcd34d"><div class="sm" style="color:#92400e">⚠️ ${cp.count} abono${cp.count===1?'':'s'} con diferencias de menos de $1.000 están descuadrando las cuotas.</div><button style="width:100%;margin-top:6px;background:#d97706" onclick="cleanRes('${l.id}')">🧹 Limpiar residuos</button></div>`+$('hp').innerHTML}
   $('hw').onclick=()=>wa(id);$('he').onclick=()=>editLoan(id);$('hd').onclick=()=>delLoan(id);open_('mHist');
