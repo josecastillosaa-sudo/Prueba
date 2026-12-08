@@ -491,11 +491,8 @@ function unPlan(l,n){                  // qué hay que quitar para que la cuota 
   (l.payments||[]).forEach(p=>{
     const r=al.map[p.id];if(!r)return;
     if(p.kind==='interes'){if(r.f===slot){plan.ints.push(p.id);if(!p.man)plan.real=true}return}
-    let x=(r.parts||{})[slot]||0;
-    if(x>0.5&&r.f===slot)x=Number(p.amount);        // si es la cuota principal del abono, se quita el abono completo (incluye su sobrante)
-    if(x>0.5){plan.red[p.id]=x;plan.total+=x;if(!p.man)plan.real=true}
   });
-  plan.any=plan.ints.length>0||plan.total>0;
+  plan.any=plan.ints.length>0;                 // los abonos NUNCA se tocan desde estos botones
   return plan;
 }
 function applyPlan(l,plan){
@@ -519,8 +516,8 @@ function ovModal(id,n){
   $('ovt').textContent='Cuota '+n+'/'+tot(l)+' · '+esc(l.clientName);
   $('ovs').textContent='Vence '+c.date+' · '+cop(c.amt)+' · actual: '+cur+(c.man?' (marcada a mano)':'');
   const dP=c.k==='ok'&&!c.int?'Ya está pagada':'Registra abono(s) por '+cop(pay)+' y baja el saldo'+(c.int?' (quita antes el interés pagado)':'');
-  const dV=c.int?'Ya tiene el interés pagado':'Registra solo el interés de '+cop(intr)+'; el valor de la cuota pasa a una cuota nueva al final'+(plan.total>0?' (antes quita lo abonado a esta cuota)':'');
-  const dN=plan.any?'Deja la cuota sin pagar'+(plan.total>0?': quita '+cop(plan.total)+' de abonos y sube el saldo':'')+(plan.ints.length?(plan.total>0?' y':':')+' quita el interés pagado':''):'Ya está pendiente';
+  const dV=c.int?'Ya tiene el interés pagado':c.k==='ok'?'Ya está pagada con abonos':'Registra solo el interés de '+cop(intr)+'; el valor de la cuota pasa a una cuota nueva al final'+(plan.total>0?' (antes quita lo abonado a esta cuota)':'');
+  const dN=plan.any?'Quita el pago de interés y la cuota vuelve a su lugar. No toca los abonos ni las demás cuotas':c.k==='ok'?'Está pagada con abonos: para cambiarla elimina ese abono en la lista de abonos':'Ya está pendiente';
   const B=[['ok','✅ Pagada','#059669',dP],['late','💰 Pago de interés','#d97706',dV],['pend','🔵 Pendiente','#2563eb',dN]];
   $('ovb').innerHTML=B.map(([v,t,col,d])=>`<button style="width:100%;margin-top:6px;background:${col};text-align:left;line-height:1.25" onclick="setOv('${id}',${n},'${v}')">${t}<br><small style="font-weight:400;opacity:.95">${d}</small></button>`).join('');
   open_('mOv');
@@ -530,7 +527,7 @@ async function setOv(id,n,v){
   const go=async()=>{
     let msg='';
     const pls=applyPlan(l,plan);
-    if(v==='pend'){l.payments=pls;msg=plan.any?'Cuota '+n+' vuelve a pendiente':'Ya está pendiente'}
+    if(v==='pend'){l.payments=pls;msg=plan.any?'Cuota '+n+' vuelve a pendiente':c.k==='ok'?'Está pagada con abonos: elimina el abono en la lista':'Ya está pendiente'}
     else if(v==='ok'){
       if(c.k==='ok'&&!c.int)msg='La cuota ya está pagada';
       else{l.payments=pls;const as=manPays(l,n),amt=as.reduce((a,x)=>a+x,0);
@@ -538,14 +535,15 @@ async function setOv(id,n,v){
         else{as.forEach(a=>l.payments.push({id:uid(),amount:a,date:today(),method:'Manual',note:'Cuota '+n+' marcada como pagada',kind:'cuota',man:n}));msg='Cuota '+n+' pagada: abono de '+cop(amt)}}
     }else{
       if(c.int)msg='La cuota ya tiene el interés pagado';
+      else if(c.k==='ok')msg='La cuota ya está pagada con abonos';
       else{l.payments=pls;const a=Math.round(l.principal*l.interestRate/100*(isQ(l.frequency)?.5:1));
         l.payments.push({id:uid(),amount:a,date:today(),method:'Manual',note:'Cuota '+n+': pago de interés',kind:'interes',man:n});msg='Cuota '+n+': interés de '+cop(a)+' registrado, se suma una cuota al final'}
     }
     close_('mOv');keep();render();hist(id);toast(msg);
     await push({action:'saveLoan',loan:l});
   };
-  const needs=(v==='pend'&&plan.any)||(v==='ok'&&c.int)||(v==='late'&&plan.total>0);
-  if(needs&&plan.real){close_('mOv');ask('¿Cambiar la cuota '+n+'?','Se modificarán abonos ya registrados'+(plan.total>0?' ('+cop(plan.total)+' vuelven al saldo)':'')+(plan.ints.length?' y se quitará un pago de interés':'')+'.',go);return}
+  const needs=(v==='pend'&&plan.any)||(v==='ok'&&c.int);
+  if(needs&&plan.real){close_('mOv');ask('¿Cambiar la cuota '+n+'?','Se quitará el pago de interés de esta cuota. Los abonos no cambian.',go);return}
   await go();
 }
 
