@@ -337,17 +337,17 @@ function alloc(l){
   (l.payments||[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(p=>{
     const open=i=>amt[i]-cov[i]>0.5;
     if(p.kind==='interes'){                // solo interés: esa cuota queda saldada en interés y su valor pasa a una cuota nueva al final
-      let f=p.man&&p.man-1<amt.length&&open(p.man-1)?p.man-1:cov.findIndex((c,i)=>open(i));
+      const tg=p.man||p.cn;let f=tg&&tg-1<amt.length&&open(tg-1)?tg-1:cov.findIndex((c,i)=>open(i));
       if(f<0){map[p.id]={f:-1,defer:true,tail:[]};return}
       const moved=amt[f]-cov[f];ipay[f]+=Number(p.amount);int[f]=true;amt[f]=cov[f];
       amt.push(moved);org.push(moved);cov.push(0);ipay.push(0);int.push(false);
       map[p.id]={f,defer:true,tail:[],to:amt.length};return;
     }
     const f=cov.findIndex((c,i)=>open(i));
-    const rec=map[p.id]={f,tail:[]};if(f<0)return;
+    const rec=map[p.id]={f,tail:[],parts:{}};if(f<0)return;
     let a=Number(p.amount);
-    const x=Math.min(a,amt[f]-cov[f]);cov[f]+=x;a-=x;                       // primero la cuota actual
-    for(let j=amt.length-1;j>f&&a>0.5;j--){const y=Math.min(a,amt[j]-cov[j]);if(y>0){cov[j]+=y;a-=y;rec.tail.push(j)}} // sobrante: desde la última hacia atrás
+    const x=Math.min(a,amt[f]-cov[f]);cov[f]+=x;a-=x;rec.parts[f]=x;                       // primero la cuota actual
+    for(let j=amt.length-1;j>f&&a>0.5;j--){const y=Math.min(a,amt[j]-cov[j]);if(y>0){cov[j]+=y;a-=y;rec.tail.push(j);rec.parts[j]=y}} // sobrante: desde la última hacia atrás
   });
   return{amt,cov,map,org,ipay,int};
 }
@@ -467,6 +467,24 @@ function delLoan(id){
 }
 
 /* ---------- Estado manual de cada cuota ---------- */
+function unPlan(l,n){                  // qué hay que quitar para que la cuota n quede sin pagar ni con interés
+  const al=alloc(l),slot=n-1,plan={ints:[],red:{},total:0,real:false};
+  (l.payments||[]).forEach(p=>{
+    const r=al.map[p.id];if(!r)return;
+    if(p.kind==='interes'){if(r.f===slot){plan.ints.push(p.id);if(!p.man)plan.real=true}return}
+    let x=(r.parts||{})[slot]||0;
+    if(x>0.5&&r.f===slot)x=Number(p.amount);        // si es la cuota principal del abono, se quita el abono completo (incluye su sobrante)
+    if(x>0.5){plan.red[p.id]=x;plan.total+=x;if(!p.man)plan.real=true}
+  });
+  plan.any=plan.ints.length>0||plan.total>0;
+  return plan;
+}
+function applyPlan(l,plan){
+  return (l.payments||[]).filter(p=>!plan.ints.includes(p.id)).map(p=>{
+    const x=plan.red[p.id];if(!x)return p;
+    const a=Number(p.amount)-x;return a>0.5?{...p,amount:Math.round(a)}:null;
+  }).filter(Boolean);
+}
 function manPays(l,n){                 // abonos necesarios para dejar pagadas las cuotas 1..n, uno por cuota
   const t={...l,payments:[...(l.payments||[])]},out=[];
   for(let g=0;g<60;g++){const c=sched(t).find(x=>x.k!=='ok');if(!c||c.n>n)break;
@@ -474,30 +492,42 @@ function manPays(l,n){                 // abonos necesarios para dejar pagadas l
   return out;
 }
 function ovModal(id,n){
-  const l=loans.find(x=>x.id===id),c=sched(l)[n-1],mp=(l.payments||[]).filter(p=>p.man===n);
+  const l=loans.find(x=>x.id===id),c=sched(l)[n-1];
   const intr=Math.round(l.principal*l.interestRate/100*(isQ(l.frequency)?.5:1));
-  const pay=manPays({...l,payments:(l.payments||[]).filter(p=>p.man!==n)},n).reduce((a,x)=>a+x,0);
+  const plan=unPlan(l,n),base={...l,payments:applyPlan(l,plan)};
+  const pay=manPays(base,n).reduce((a,x)=>a+x,0);
+  const cur=c.int?'Interés pagado':CB[c.k][1];
   $('ovt').textContent='Cuota '+n+'/'+tot(l)+' · '+esc(l.clientName);
-  $('ovs').textContent='Vence '+c.date+' · '+cop(c.amt)+' · actual: '+CB[c.k][1]+(mp.length?' (marcada a mano)':'');
-  const B=[['ok','✅ Pagada','#059669','Registra un abono de '+cop(pay)+' y baja el saldo'],['late','🔴 Vencida','#dc2626','Registra solo el interés de '+cop(intr)+'; el valor de la cuota pasa a una cuota nueva al final'],['pend','🟡 Pendiente','#d97706',mp.length?'Deshace lo marcado a mano en esta cuota':'Sin cambios (no hay nada marcado a mano)']];
-  $('ovb').innerHTML=B.map(([v,t,col,d])=>`<button style="width:100%;margin-top:6px;background:${col};text-align:left;line-height:1.25" onclick="setOv('${id}',${n},'${v}')">${t}<br><small style="font-weight:400;opacity:.95">${d}</small></button>`).join('')
-    +'<p class="sm" style="margin:8px 0 0">Si la cuota ya se pagó con un abono real, para deshacerlo elimina ese abono en la lista de abonos.</p>';
+  $('ovs').textContent='Vence '+c.date+' · '+cop(c.amt)+' · actual: '+cur+(c.man?' (marcada a mano)':'');
+  const dP=c.k==='ok'&&!c.int?'Ya está pagada':'Registra abono(s) por '+cop(pay)+' y baja el saldo'+(c.int?' (quita antes el interés pagado)':'');
+  const dV=c.int?'Ya tiene el interés pagado':'Registra solo el interés de '+cop(intr)+'; el valor de la cuota pasa a una cuota nueva al final'+(plan.total>0?' (antes quita lo abonado a esta cuota)':'');
+  const dN=plan.any?'Deja la cuota sin pagar'+(plan.total>0?': quita '+cop(plan.total)+' de abonos y sube el saldo':'')+(plan.ints.length?(plan.total>0?' y':':')+' quita el interés pagado':''):'Ya está pendiente';
+  const B=[['ok','✅ Pagada','#059669',dP],['late','🔴 Vencida','#dc2626',dV],['pend','🟡 Pendiente','#d97706',dN]];
+  $('ovb').innerHTML=B.map(([v,t,col,d])=>`<button style="width:100%;margin-top:6px;background:${col};text-align:left;line-height:1.25" onclick="setOv('${id}',${n},'${v}')">${t}<br><small style="font-weight:400;opacity:.95">${d}</small></button>`).join('');
   open_('mOv');
 }
 async function setOv(id,n,v){
-  const l=loans.find(x=>x.id===id);let msg='';
-  const had=(l.payments||[]).some(p=>p.man===n);
-  l.payments=(l.payments||[]).filter(p=>p.man!==n);                    // deshace marca anterior de esta cuota
-  if(v==='ok'){
-    const as=manPays(l,n),amt=as.reduce((a,x)=>a+x,0);
-    if(!amt)msg='La cuota ya está cubierta';
-    else{as.forEach(a=>l.payments.push({id:uid(),amount:a,date:today(),method:'Manual',note:'Cuota '+n+' marcada como pagada',kind:'cuota',man:n}));msg='Cuota '+n+' pagada: abono de '+cop(amt)}
-  }else if(v==='late'){
-    const a=Math.round(l.principal*l.interestRate/100*(isQ(l.frequency)?.5:1));
-    l.payments.push({id:uid(),amount:a,date:today(),method:'Manual',note:'Cuota '+n+' vencida: abono de interés',kind:'interes',man:n});msg='Cuota '+n+': interés de '+cop(a)+' registrado, se suma una cuota al final';
-  }else msg=had?'Cuota '+n+' vuelve a pendiente':'Sin cambios';
-  close_('mOv');keep();render();hist(id);toast(msg);
-  await push({action:'saveLoan',loan:l});
+  const l=loans.find(x=>x.id===id),c=sched(l)[n-1],plan=unPlan(l,n);
+  const go=async()=>{
+    let msg='';
+    const pls=applyPlan(l,plan);
+    if(v==='pend'){l.payments=pls;msg=plan.any?'Cuota '+n+' vuelve a pendiente':'Ya está pendiente'}
+    else if(v==='ok'){
+      if(c.k==='ok'&&!c.int)msg='La cuota ya está pagada';
+      else{l.payments=pls;const as=manPays(l,n),amt=as.reduce((a,x)=>a+x,0);
+        if(!amt)msg='La cuota ya está cubierta';
+        else{as.forEach(a=>l.payments.push({id:uid(),amount:a,date:today(),method:'Manual',note:'Cuota '+n+' marcada como pagada',kind:'cuota',man:n}));msg='Cuota '+n+' pagada: abono de '+cop(amt)}}
+    }else{
+      if(c.int)msg='La cuota ya tiene el interés pagado';
+      else{l.payments=pls;const a=Math.round(l.principal*l.interestRate/100*(isQ(l.frequency)?.5:1));
+        l.payments.push({id:uid(),amount:a,date:today(),method:'Manual',note:'Cuota '+n+' vencida: abono de interés',kind:'interes',man:n});msg='Cuota '+n+': interés de '+cop(a)+' registrado, se suma una cuota al final'}
+    }
+    close_('mOv');keep();render();hist(id);toast(msg);
+    await push({action:'saveLoan',loan:l});
+  };
+  const needs=(v==='pend'&&plan.any)||(v==='ok'&&c.int)||(v==='late'&&plan.total>0);
+  if(needs&&plan.real){close_('mOv');ask('¿Cambiar la cuota '+n+'?','Se modificarán abonos ya registrados'+(plan.total>0?' ('+cop(plan.total)+' vuelven al saldo)':'')+(plan.ints.length?' y se quitará un pago de interés':'')+'.',go);return}
+  await go();
 }
 
 /* ---------- Abonos e historial ---------- */
@@ -515,7 +545,7 @@ function fillPay(total){const l=loans.find(x=>x.id===$('pid').value),s=st(l);$('
 async function savePay(){
   const l=loans.find(x=>x.id===$('pid').value),a=num($('pa').value);
   if(a<=0){toast('El monto debe ser mayor a 0');return}
-  l.payments=[...(l.payments||[]),{id:uid(),amount:a,date:$('pd').value||today(),method:$('pm').value,note:$('pn').value.trim(),kind:$('pk').value==='interes'?'interes':'cuota'}];
+  l.payments=[...(l.payments||[]),{id:uid(),amount:a,date:$('pd').value||today(),method:$('pm').value,note:$('pn').value.trim(),kind:$('pk').value==='interes'?'interes':'cuota',...($('pk').value==='interes'?{cn:(sched(l).find(c=>c.k!=='ok')||{n:tot(l)}).n}:{})}];
   keep();render();close_('mPay');toast($('pk').value==='interes'?'Interés de '+cop(a)+' registrado: se suma una cuota al final':'Abono de '+cop(a)+' registrado');await push({action:'saveLoan',loan:l});
 }
 function hist(id){
