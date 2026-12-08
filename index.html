@@ -117,9 +117,10 @@ body.locked>header,body.locked>main{visibility:hidden}
   <p class="sm" id="fcn" style="margin:4px 0 0"></p>
   <label>Teléfono</label><input id="fp" inputmode="tel">
   <div class="row"><div><label>Capital</label><input id="fa" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoney(this);calc()"></div>
-  <div><label>Interés mensual %</label><input id="fi" type="number" min="0" value="20" oninput="calc()"></div></div>
+  <div><label>Interés mensual %</label><input id="fi" type="number" min="0" step="any" value="20" oninput="$('fq').value='';$('fq').dataset.t='';calc()"></div></div>
   <div class="row"><div><label>Cuotas</label><input id="fc" type="number" min="1" value="1" oninput="calc()"></div>
   <div><label>Periodo de las cuotas</label><select id="ff" onchange="autoFirst();calc()"><option value="q5-20">Quincena 05-20</option><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="mensual" selected>Mensual</option></select></div></div>
+  <label>💵 Valor de la cuota (opcional · te calcula el interés)</label><input id="fq" type="text" inputmode="numeric" placeholder="Escribe la cuota y te digo el interés" oninput="fmtMoney(this);this.dataset.t=this.value?1:'';calc()">
   <label>Mi ganancia (% del interés)</label><input id="fg" type="number" min="0" max="100" step="1" value="100" oninput="calc()">
   <label>Meses del préstamo (para el interés)</label><input id="fm" type="number" min="0.5" step="0.5" oninput="this.dataset.t=1;calc()">
   <label>Fecha de inicio del préstamo</label><input id="fd" type="date" onchange="autoFirst();calc()">
@@ -426,19 +427,22 @@ function calc(){
       `<div class="row" style="align-items:center;margin-bottom:4px"><span class="sm" style="flex:0 0 62px">Cuota ${i+1}</span><input type="date" oninput="calc()" value="${old[i]||addP($('fd').value||today(),'mensual',i+1)}"></div>`).join('');
   }
   if(!$('fm').dataset.t)$('fm').value=autoMonths(n,f);
-  const mo=+$('fm').value||0,t=Math.round(p+p*r/100*mo);
-  $('fcalc').innerHTML=`Interés mensual: <b>${cop(p*r/100)}</b> × ${mo} mes${mo===1?'':'es'} = ${cop(t-p)}<br>Total a pagar: <b>${cop(t)}</b><br>Mi ganancia: <b>${cop((t-p)*(+$('fg').value||0)/100)}</b> (${+$('fg').value||0}% del interés)<br>${n} cuota${n>1?'s':''} ${PL[f]} de <b>${cop(Math.ceil(t/n))}</b>`;
+  const mo=+$('fm').value||0,q=num($('fq').value);let t,rr=r,warn='';
+  if($('fq').dataset.t&&q>0&&p>0&&mo>0){t=Math.round(q*n);rr=(t-p)/p/mo*100;$('fi').dataset.x=rr;$('fi').value=+rr.toFixed(2);
+    if(t<p)warn='<br><span style="color:#dc2626">⚠️ Con esa cuota no alcanzas a recuperar el capital.</span>'}
+  else{$('fi').dataset.x='';t=Math.round(p+p*r/100*mo)}
+  $('fcalc').innerHTML=`${$('fi').dataset.x?`Con cuota de <b>${cop(q)}</b> el interés es <b>${(+rr.toFixed(2))}% mensual</b><br>`:''}Interés mensual: <b>${cop(p*rr/100)}</b> × ${mo} mes${mo===1?'':'es'} = ${cop(t-p)}<br>Total a pagar: <b>${cop(t)}</b><br>Mi ganancia: <b>${cop((t-p)*(+$('fg').value||0)/100)}</b> (${+$('fg').value||0}% del interés)<br>${n} cuota${n>1?'s':''} ${PL[f]} de <b>${cop(Math.ceil(t/n))}</b>${warn}`;
 }
 function newLoan(){
   $('lt').textContent='Nuevo préstamo';
   $('dlc').style.display='none';
   ['lid','fn','fp','fa','fo'].forEach(i=>$(i).value='');$('fcn').textContent='';
-  $('fi').value=20;$('fc').value=1;$('ff').value='mensual';$('fd').value=today();$('ffd').dataset.t='';$('fm').dataset.t='';$('fg').value=LS('cg_pp')||100;autoFirst();calc();open_('mLoan');
+  $('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=20;$('fc').value=1;$('ff').value='mensual';$('fd').value=today();$('ffd').dataset.t='';$('fm').dataset.t='';$('fg').value=LS('cg_pp')||100;autoFirst();calc();open_('mLoan');
 }
 function editLoan(id){
   const l=loans.find(x=>x.id===id);close_('mHist');$('lt').textContent='Editar préstamo';
   $('lid').value=l.id;$('fn').value=l.clientName;$('fp').value=l.clientPhone;$('fa').value=fmtNum(l.principal);
-  $('fi').value=l.interestRate;$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(FL(l.frequency),l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';pickCli();
+  $('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=l.interestRate;$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(FL(l.frequency),l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';pickCli();
   $('ffd').value=l.firstDue||addP(l.startDate,l.frequency==='personalizada'?'mensual':l.frequency,1);$('ffd').dataset.t=1;
   $('fg').value=pp(l);$('fm').dataset.t='';calc();if(l.frequency==='personalizada')[...$('fcd').querySelectorAll('input')].forEach((i,k)=>i.value=(l.dueDates||[])[k]||i.value);
   const mo=l.principal>0&&l.interestRate>0?Math.round((l.totalAmount-l.principal)/(l.principal*l.interestRate/100)*100)/100:0;
@@ -446,7 +450,7 @@ function editLoan(id){
   open_('mLoan');
 }
 async function saveLoan(){
-  const name=$('fn').value.trim(),p=num($('fa').value),r=+$('fi').value,n=Math.max(1,+$('fc').value||1);
+  const name=$('fn').value.trim(),p=num($('fa').value),r=+($('fi').dataset.x||$('fi').value),n=Math.max(1,+$('fc').value||1);
   if(!name||p<=0){toast('Completa el cliente y el capital');return}
   const f=$('ff').value;let dueDates=[],firstDue='';
   if(f==='personalizada'){dueDates=[...$('fcd').querySelectorAll('input')].map(i=>i.value);
@@ -454,8 +458,8 @@ async function saveLoan(){
   else firstDue=$('ffd').value||addP($('fd').value||today(),f,1);
   const mo=+$('fm').value;if(!(mo>0)){toast('Indica los meses del préstamo');return}
   const g=+$('fg').value;if(!(g>=0&&g<=100)){toast('El % de ganancia debe estar entre 0 y 100');return}SV('cg_pp',g);SV('cg_ir',r);
-  const old=loans.find(x=>x.id===$('lid').value), t=Math.round(p+p*r/100*mo);
-  const loan={id:old?old.id:uid(),clientName:name,clientPhone:$('fp').value.trim(),principal:p,interestRate:r,totalAmount:t,
+  const old=loans.find(x=>x.id===$('lid').value), t=($('fq').dataset.t&&num($('fq').value)>0)?Math.round(num($('fq').value)*n):Math.round(p+p*r/100*mo);
+  const loan={id:old?old.id:uid(),clientName:name,clientPhone:$('fp').value.trim(),principal:p,interestRate:+(+r).toFixed(4),totalAmount:t,
     installments:n,installmentAmount:Math.ceil(t/n),frequency:f,firstDue,dueDates,profitPct:g,owner:UP,startDate:$('fd').value||today(),
     notes:$('fo').value.trim(),payments:old?old.payments:[],createdAt:old?old.createdAt:new Date().toISOString()};
   old?Object.assign(old,loan):loans.push(loan);ensureClients();
