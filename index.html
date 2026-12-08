@@ -163,6 +163,17 @@ body.locked>header,body.locked>main{visibility:hidden}
   <div class="card" id="cmt2" style="margin-top:10px;background:#dcfce7;border:1px solid #86efac"></div>
   <button class="l" style="width:100%;margin-top:10px" onclick="close_('mCal')">Cerrar</button>
 </div></div>
+<div class="modal" id="mMsg"><div class="box">
+  <h3 style="margin:0">💬 Mensaje por WhatsApp</h3>
+  <p class="sm" id="msgd" style="margin:4px 0 8px"></p>
+  <label>Mensaje (puedes editarlo; se guarda para la próxima vez)</label>
+  <textarea id="msgt" rows="9" oninput="msgSave()" style="font-size:15px"></textarea>
+  <p class="sm" style="margin:4px 0">Opcional: escribe <b>{nombre}</b>, <b>{cuota}</b> o <b>{valor}</b> y se cambian por los datos de cada cliente.</p>
+  <button class="l" style="width:100%;margin-bottom:8px" onclick="msgReset()">↺ Restaurar mensaje original</button>
+  <button style="width:100%;background:#16a34a" id="msgn" onclick="msgNext()">Enviar al siguiente</button>
+  <div id="msgl" style="margin-top:10px"></div>
+  <button class="l" style="width:100%;margin-top:10px" onclick="close_('mMsg')">Cerrar</button>
+</div></div>
 
 <!-- Configuración -->
 <div class="modal" id="cfg"><div class="box">
@@ -606,11 +617,41 @@ function cal(){
   $('cdt').textContent=csel?'Cuotas del '+csel+(dsum?' · por cobrar '+cop(dsum):''):'Selecciona un día';
   const ord={late:0,pend:1,ok:2};
   it.sort((a,b)=>ord[a.c.k]-ord[b.c.k]||a.l.clientName.localeCompare(b.l.clientName));
-  $('cl').innerHTML=it.length?it.map(({l,c})=>calItem(l,c)).join(''):'<p class="sm">No hay cuotas este día.</p>';
+  const npend=new Set(it.filter(x=>x.c.k!=='ok').map(x=>nk(x.l.clientName))).size;
+  $('cl').innerHTML=(npend?`<button style="width:100%;margin-bottom:8px;background:#16a34a" onclick="calMsg()">💬 Enviar mensaje por WhatsApp a ${npend} cliente${npend===1?'':'s'}</button>`:'')+(it.length?it.map(({l,c})=>calItem(l,c)).join(''):'<p class="sm">No hay cuotas este día.</p>');
   const pre=`${y}-${p2(m+1)}-`,mp=Object.keys(map).filter(d=>d.startsWith(pre)).flatMap(d=>map[d]).filter(x=>x.c.k!=='ok');
   const tsum=mp.reduce((a,x)=>a+x.c.rest,0),lt=mp.filter(x=>x.c.k==='late').reduce((a,x)=>a+x.c.rest,0);
   $('cmt2').innerHTML=`<div class="sm" style="color:#166534;text-transform:capitalize">Próximo a cobrar en ${cm.toLocaleDateString('es-CO',{month:'long'})}</div><b style="font-size:20px">${cop(tsum)}</b> <span class="sm">· ${mp.length} cuota${mp.length===1?'':'s'}${lt?' · vencido '+cop(lt):''}</span>`;
 }
+/* ---------- Mensaje por WhatsApp a los clientes de una fecha ---------- */
+const MSG0='¡Buenas tardes!\n📌*Nuevo* número de cuenta \n\n*41258625721* \nAhorros \nBancolombia \n\n*Cristian David Vanegas chica  * \n\n❗Por favor enviarnos el comprobante de pago legible  , no se aceptan capturas de mensajes ❗';
+let msgL=[];
+const msgSave=()=>{try{SV('cg_msg',$('msgt').value)}catch(e){}};
+function msgReset(){$('msgt').value=MSG0;msgSave()}
+function calMsg(){
+  const seen={};msgL=[];
+  loans.forEach(l=>sched(l).forEach(c=>{if(c.date===csel&&c.k!=='ok'){const k=nk(l.clientName);if(!seen[k]){seen[k]=1;msgL.push({l,c,sent:false})}}}));
+  if(!msgL.length){toast('No hay cuotas pendientes ese día');return}
+  msgL.sort((a,b)=>a.l.clientName.localeCompare(b.l.clientName));
+  let t=null;try{t=LS('cg_msg')}catch(e){}
+  $('msgt').value=t||MSG0;
+  $('msgd').textContent='Cuotas del '+csel+' · '+msgL.length+' cliente'+(msgL.length===1?'':'s')+'. WhatsApp abre un chat a la vez: toca "Enviar al siguiente" o el botón de cada cliente.';
+  msgRender();open_('mMsg');
+}
+function msgRender(){
+  $('msgl').innerHTML=msgL.map((x,i)=>`<div class="card sp" style="margin-bottom:6px"><div><b>${esc(x.l.clientName)}</b><div class="sm">${x.l.clientPhone?esc(x.l.clientPhone):'Sin teléfono'} · Cuota ${x.c.n}/${tot(x.l)} · ${cop(x.c.rest)}</div></div>
+    ${x.l.clientPhone?`<button style="padding:8px 10px;${x.sent?'background:#94a3b8':'background:#16a34a'}" onclick="msgSend(${i})">${x.sent?'✓ Enviado':'Enviar'}</button>`:''}</div>`).join('');
+  const nx=msgL.findIndex(x=>!x.sent&&x.l.clientPhone);
+  $('msgn').textContent=nx<0?'✓ Todos enviados':'Enviar al siguiente: '+msgL[nx].l.clientName;
+  $('msgn').disabled=nx<0;
+}
+function msgSend(i){
+  const x=msgL[i];if(!x||!x.l.clientPhone)return;
+  const t=$('msgt').value.replace(/\{nombre\}/gi,x.l.clientName.split(' ')[0]).replace(/\{cuota\}/gi,x.c.n+'/'+tot(x.l)).replace(/\{valor\}/gi,cop(x.c.rest));
+  x.sent=true;msgRender();openWa(x.l,t);
+}
+function msgNext(){const i=msgL.findIndex(x=>!x.sent&&x.l.clientPhone);if(i>=0)msgSend(i)}
+
 function calItem(l,c){               // solo nombre del cliente + cuota de ese día
   const val=c.k==='ok'?c.amt:c.rest;
   return `<div class="card sp" style="margin-bottom:6px"><div><b>${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}</div></div>
