@@ -111,7 +111,8 @@ body.locked>header,body.locked>main{visibility:hidden}
 <!-- Préstamo -->
 <div class="modal" id="mLoan"><div class="box">
   <h3 id="lt">Nuevo préstamo</h3><input type="hidden" id="lid">
-  <label>Cliente</label><input id="fn" list="dlc" oninput="pickCli()" autocomplete="off"><datalist id="dlc"></datalist>
+  <label>Cliente</label><div style="position:relative"><input id="fn" oninput="pickCli();showCli(0)" onfocus="showCli(1)" autocomplete="off" style="padding-right:44px"><button type="button" onclick="toggleCli()" aria-label="Ver clientes" style="position:absolute;right:4px;top:4px;bottom:4px;width:38px;padding:0;background:#e2e8f0;color:#334155;border-radius:8px">▾</button>
+    <div id="dlc" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;max-height:220px;overflow:auto;background:#fff;border:1px solid var(--b);border-radius:10px;box-shadow:0 8px 20px rgba(15,23,42,.18);z-index:30"></div></div>
   <p class="sm" id="fcn" style="margin:4px 0 0"></p>
   <label>Teléfono</label><input id="fp" inputmode="tel">
   <div class="row"><div><label>Capital</label><input id="fa" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoney(this);calc()"></div>
@@ -429,6 +430,7 @@ function calc(){
 }
 function newLoan(){
   $('lt').textContent='Nuevo préstamo';
+  $('dlc').style.display='none';
   ['lid','fn','fp','fa','fo'].forEach(i=>$(i).value='');$('fcn').textContent='';
   $('fi').value=20;$('fc').value=1;$('ff').value='mensual';$('fd').value=today();$('ffd').dataset.t='';$('fm').dataset.t='';$('fg').value=LS('cg_pp')||100;autoFirst();calc();open_('mLoan');
 }
@@ -658,7 +660,20 @@ const nk=n=>String(n||'').trim().toLowerCase();
 const cntLoans=name=>loans.filter(x=>nk(x.clientName)===nk(name)).length;
 const keepCli=()=>SV('cg_clients',JSON.stringify(clients));
 const pushCli=()=>push({action:'setSetting',key:SK('clients'),value:clients});
-function fillDL(){$('dlc').innerHTML=clients.map(c=>`<option value="${esc(c.name)}">`).join('')}
+function fillDL(){}
+function showCli(all){               // lista propia de clientes (el datalist del navegador falla en el celular)
+  const box=$('dlc'),q=all?'':nk($('fn').value);
+  const L=clients.filter(c=>!q||nk(c.name).includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+  box.innerHTML=L.length?L.map(c=>`<div onpointerdown="event.preventDefault();pickName('${c.id}')" style="padding:11px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer"><b>${esc(c.name)}</b>${c.phone?` <span class="sm">· ${esc(c.phone)}</span>`:''}</div>`).join('')
+    :'<div class="sm" style="padding:11px 12px">'+(clients.length?'Ningún cliente coincide':'Aún no hay clientes guardados')+'</div>';
+  box.style.display='block';
+}
+function toggleCli(){const b=$('dlc');if(b.style.display==='block')b.style.display='none';else{showCli(1)}}
+function pickName(id){
+  const c=clients.find(x=>x.id===id);if(!c)return;
+  $('fn').value=c.name;$('fp').value=c.phone||'';$('dlc').style.display='none';pickCli();
+}
+document.addEventListener('pointerdown',e=>{const b=$('dlc');if(b&&b.style.display==='block'&&!e.target.closest('#dlc')&&e.target.id!=='fn'&&!e.target.closest('[aria-label="Ver clientes"]'))b.style.display='none'});
 function ensureClients(){            // todo cliente con préstamos queda guardado
   let ch=false;
   loans.forEach(l=>{
