@@ -600,17 +600,22 @@ function cal(){
   const it=csel?(map[csel]||[]):[];
   const dsum=it.filter(x=>x.c.k!=='ok').reduce((a,x)=>a+x.c.rest,0);
   $('cdt').textContent=csel?'Cuotas del '+csel+(dsum?' · por cobrar '+cop(dsum):''):'Selecciona un día';
-  $('cl').innerHTML=it.length?it.map(({l,c})=>`<div class="card sp" style="margin-bottom:6px"><div><b>${esc(l.clientName)}</b>
-    <div class="sm">Cuota ${c.n}/${tot(l)} · ${cop(c.k==='ok'?c.amt:c.rest)}${l.notes?' · 📝 '+esc(l.notes):''}</div></div>
-    <div style="text-align:right">${c.ip?'<span class="pill" style="background:#fef3c7;color:#92400e">Interés pagado ${cop(c.ip)}</span>'+' ':''}<span class="pill ${CB[c.k][0]}">${CB[c.k][1]}</span>
-    ${c.k!=='ok'?`<div><button style="margin-top:4px;padding:5px 9px" onclick="close_('mCal');payModal('${l.id}')">Abonar</button></div>`:''}</div></div>`).join('')
-    :'<p class="sm">No hay cuotas este día.</p>';
+  const ord={late:0,pend:1,ok:2};
+  it.sort((a,b)=>ord[a.c.k]-ord[b.c.k]||a.l.clientName.localeCompare(b.l.clientName));
+  $('cl').innerHTML=it.length?it.map(({l,c})=>calItem(l,c)).join(''):'<p class="sm">No hay cuotas este día.</p>';
   const pre=`${y}-${p2(m+1)}-`,mp=Object.keys(map).filter(d=>d.startsWith(pre)).flatMap(d=>map[d]).filter(x=>x.c.k!=='ok');
-  const tot=mp.reduce((a,x)=>a+x.c.rest,0),lt=mp.filter(x=>x.c.k==='late').reduce((a,x)=>a+x.c.rest,0);
-  $('cmt2').innerHTML=`<div class="sm" style="color:#166534;text-transform:capitalize">Próximo a cobrar en ${cm.toLocaleDateString('es-CO',{month:'long'})}</div><b style="font-size:20px">${cop(tot)}</b> <span class="sm">· ${mp.length} cuota${mp.length===1?'':'s'}${lt?' · vencido '+cop(lt):''}</span>`;
+  const tsum=mp.reduce((a,x)=>a+x.c.rest,0),lt=mp.filter(x=>x.c.k==='late').reduce((a,x)=>a+x.c.rest,0);
+  $('cmt2').innerHTML=`<div class="sm" style="color:#166534;text-transform:capitalize">Próximo a cobrar en ${cm.toLocaleDateString('es-CO',{month:'long'})}</div><b style="font-size:20px">${cop(tsum)}</b> <span class="sm">· ${mp.length} cuota${mp.length===1?'':'s'}${lt?' · vencido '+cop(lt):''}</span>`;
 }
-
-/* ---------- Simulador de opciones (1 a 20 cuotas) ---------- */
+function calItem(l,c){               // solo nombre del cliente + cuota de ese día
+  const val=c.k==='ok'?c.amt:c.rest;
+  return `<div class="card sp" style="margin-bottom:6px"><div><b>${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}</div></div>
+    <div style="text-align:right"><b>${cop(val)}</b><div><span class="pill ${CB[c.k][0]}">${CB[c.k][1]}</span></div></div></div>`;
+}
+function calRemind(id,n){
+  const l=loans.find(x=>x.id===id),c=sched(l)[n-1];
+  openWa(l,`Hola ${l.clientName.split(' ')[0]}, te recordamos que tu cuota ${n}/${tot(l)} por ${cop(c.rest)} vence el ${c.date.split('-').reverse().join('/')}. Gracias. — CastPrest`);
+}
 function openSim(){
   if($('si').dataset.u!==UP){$('si').value=LS('cg_ir')||20;$('scu').value=6;$('si').dataset.u=UP}   // propone el último interés usado; lo puedes cambiar
   if(!$('sd').value||$('sd').value<today())$('sd').value=today();
