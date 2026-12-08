@@ -269,6 +269,7 @@ const SCOPED=/^cg_(loans|dirty|dels|wd|clients|pp|ir|url|token)$/,kk=k=>SCOPED.t
 const LS=k=>localStorage.getItem(kk(k)), SV=(k,v)=>localStorage.setItem(kk(k),v);
 const cop=n=>'$'+Math.round(n).toLocaleString('es-CO');
 const today=()=>new Date().toLocaleDateString('sv');
+const rt=l=>+(+l.interestRate).toFixed(2);   // el interés se muestra con máximo 2 decimales
 const pp=l=>l.profitPct===''||l.profitPct==null?100:+l.profitPct;
 const num=v=>+String(v||'').replace(/\D/g,'')||0;
 const fmtNum=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
@@ -456,6 +457,7 @@ function editLoan(id){
   $('lid').value=l.id;$('fn').value=l.clientName;$('fp').value=l.clientPhone;$('fa').value=fmtNum(l.principal);
   $('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=l.interestRate;$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(FL(l.frequency),l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';pickCli();
   $('ffd').value=l.firstDue||addP(l.startDate,l.frequency==='personalizada'?'mensual':l.frequency,1);$('ffd').dataset.t=1;
+  if(l.installmentAmount*l.installments===l.totalAmount){$('fq').value=fmtNum(l.installmentAmount);$('fq').dataset.t=1}   // préstamo con cuota fija: se conserva exacta
   $('fg').value=pp(l);$('fm').dataset.t='';calc();if(l.frequency==='personalizada')[...$('fcd').querySelectorAll('input')].forEach((i,k)=>i.value=(l.dueDates||[])[k]||i.value);
   const mo=l.principal>0&&l.interestRate>0?Math.round((l.totalAmount-l.principal)/(l.principal*l.interestRate/100)*100)/100:0;
   if(mo>0){$('fm').value=mo;if(Math.abs(mo-autoMonths(l.installments,l.frequency))>0.01)$('fm').dataset.t=1;calc()}
@@ -567,7 +569,7 @@ async function savePay(){
 }
 function hist(id){
   const l=loans.find(x=>x.id===id),s=st(l);
-  $('hn').textContent=l.clientName;$('hs').textContent=`${l.clientPhone} · Inicio ${l.startDate} · Interés ${l.interestRate}% mensual (${cop(l.totalAmount-l.principal)}) · Mi ganancia ${pp(l)}% = ${cop((l.totalAmount-l.principal)*pp(l)/100)}`;
+  $('hn').textContent=l.clientName;$('hs').textContent=`${l.clientPhone} · Inicio ${l.startDate} · Interés ${rt(l)}% mensual (${cop(l.totalAmount-l.principal)}) · Mi ganancia ${pp(l)}% = ${cop((l.totalAmount-l.principal)*pp(l)/100)}`;
   $('hb').innerHTML=`<div class="grid"><div class="card k"><span>Capital</span><b>${cop(l.principal)}</b></div>
     <div class="card k"><span>Total</span><b>${cop(l.totalAmount)}</b></div><div class="card k"><span>Saldo</span><b>${cop(s.rem)}</b></div><div class="card k" style="background:#dcfce7"><span>Total pagado (con intereses)</span><b>${cop(s.paid+s.ixp)}</b></div></div>`;
   $('hnotes').innerHTML=l.notes?`<div class="card" style="margin:10px 0;background:#fffbeb">📝 <b>Notas</b><div style="white-space:pre-wrap;margin-top:4px">${esc(l.notes)}</div></div>`:'';
@@ -1044,7 +1046,7 @@ function pdfCard(l){
   box(16,y-14,328,1,'#cbd5e1');
   if(l.pdfSim){
     txt('Total a pagar',24,y+8,10,'#64748b');txt(cop(l.totalAmount),336,y+8,13,'#0f172a',1,'r');
-    txt('Interés mensual aplicado: '+l.interestRate+'%',24,y+28,10,'#334155',1);
+    txt('Interés mensual aplicado: '+rt(l)+'%',24,y+28,10,'#334155',1);
     txt('Simulación informativa: no constituye una oferta de crédito.',W/2,y+54,8,'#64748b',0,'c');
   }else{
   txt('Saldo pendiente',24,y+8,10,'#64748b');txt(cop(s.rem),336,y+8,13,'#0f172a',1,'r');
