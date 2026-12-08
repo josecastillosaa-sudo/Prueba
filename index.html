@@ -134,7 +134,7 @@ body.locked>header,body.locked>main{visibility:hidden}
 
 <!-- Abono -->
 <div class="modal" id="mPay"><div class="box">
-  <h3>Registrar abono</h3><p class="sm" id="pinfo"></p><input type="hidden" id="pid">
+  <h3 id="pt">Registrar abono</h3><p class="sm" id="pinfo"></p><input type="hidden" id="pid"><input type="hidden" id="pedit">
   <label>Tipo de pago</label><select id="pk" onchange="kindChange()"><option value="cuota">Abono de cuota</option><option value="interes">Solo interés (no paga la cuota)</option></select>
   <p class="sm" id="pkh" style="display:none">Se registra el interés del periodo como ganancia, la cuota se salda en interés y su valor pasa a una cuota nueva al final; las fechas no se mueven.</p>
   <label>Monto</label><input id="pa" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoney(this)">
@@ -553,7 +553,13 @@ async function setOv(id,n,v){
 function payModal(id){
   const l=loans.find(x=>x.id===id),s=st(l);
   $('pid').value=id;$('pinfo').textContent=`${l.clientName} · Saldo ${cop(s.rem)}`;
-  $('pa').value=fmtNum(Math.min(s.due||l.installmentAmount,s.rem));$('pd').value=today();$('pn').value='';$('pk').value='cuota';$('pkh').style.display='none';open_('mPay');
+  $('pa').value=fmtNum(Math.min(s.due||l.installmentAmount,s.rem));$('pd').value=today();$('pn').value='';$('pk').value='cuota';$('pkh').style.display='none';$('pedit').value='';$('pt').textContent='Registrar abono';open_('mPay');
+}
+function editPay(lid,pid){            // corregir el monto, fecha o nota de un abono ya registrado
+  const l=loans.find(x=>x.id===lid),p=(l.payments||[]).find(x=>x.id===pid);if(!p)return;
+  $('pid').value=lid;$('pedit').value=pid;$('pt').textContent='Editar abono';$('pinfo').textContent=`${l.clientName} · Saldo ${cop(st(l).rem)}`;
+  $('pk').value=p.kind==='interes'?'interes':'cuota';$('pkh').style.display=p.kind==='interes'?'':'none';
+  $('pa').value=fmtNum(p.amount);$('pd').value=p.date;$('pm').value=p.method||'Efectivo';$('pn').value=p.note||'';open_('mPay');
 }
 function kindChange(){
   const l=loans.find(x=>x.id===$('pid').value),s=st(l),i=$('pk').value==='interes';
@@ -564,6 +570,9 @@ function fillPay(total){const l=loans.find(x=>x.id===$('pid').value),s=st(l);$('
 async function savePay(){
   const l=loans.find(x=>x.id===$('pid').value),a=num($('pa').value);
   if(a<=0){toast('El monto debe ser mayor a 0');return}
+  const ed=$('pedit').value;
+  if(ed){const p=l.payments.find(x=>x.id===ed);if(p){p.amount=a;p.date=$('pd').value||p.date;p.method=$('pm').value;p.note=$('pn').value.trim()}
+    keep();render();close_('mPay');hist(l.id);toast('Abono actualizado: '+cop(a));await push({action:'saveLoan',loan:l});return}
   l.payments=[...(l.payments||[]),{id:uid(),amount:a,date:$('pd').value||today(),method:$('pm').value,note:$('pn').value.trim(),kind:$('pk').value==='interes'?'interes':'cuota',...($('pk').value==='interes'?{cn:(sched(l).find(c=>c.k!=='ok')||{n:tot(l)}).n}:{})}];
   keep();render();close_('mPay');toast($('pk').value==='interes'?'Interés de '+cop(a)+' registrado: se suma una cuota al final':'Abono de '+cop(a)+' registrado');await push({action:'saveLoan',loan:l});
 }
@@ -577,7 +586,7 @@ function hist(id){
     <div class="sm">${c.int?'Su valor '+cop(c.amt)+' pasó a una cuota nueva al final':cop(c.k==='ok'?c.amt:c.rest)+(c.part?' · abonado '+cop(c.part):'')}</div></div><div style="text-align:right">${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés pagado ${cop(c.ip)}${c.man?' ✎':''}</span>`:`<span class="pill ${CB[c.k][0]}">${CB[c.k][1]}${c.man?' ✎':''}</span>`}</div></div>`).join('');
   const ps=(l.payments||[]).slice().reverse();
   $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''} <span class="sm">${esc(p.method)}${p.man?' ✎':''}</span>
-    <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div><button class="l" onclick="delPay('${l.id}','${p.id}')">🗑</button></div>`).join('')
+    <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div><div style="display:flex;gap:6px"><button class="l" onclick="editPay('${l.id}','${p.id}')">✏️</button><button class="l" onclick="delPay('${l.id}','${p.id}')">🗑</button></div></div>`).join('')
     :'<p class="sm">Aún no hay abonos.</p>';
   $('hw').onclick=()=>wa(id);$('he').onclick=()=>editLoan(id);$('hd').onclick=()=>delLoan(id);open_('mHist');
 }
