@@ -299,7 +299,7 @@ async function api(body){
 }
 const dels=()=>JSON.parse(LS('cg_dels')||'[]');
 const queueDel=id=>SV('cg_dels',JSON.stringify([...dels(),id]));
-function ask(t,m,fn){$('cft').textContent=t;$('cfm').textContent=m;$('cfy').onclick=()=>{close_('mConf');fn()};open_('mConf')}
+function ask(t,m,fn,label,cls){$('cft').textContent=t;$('cfm').textContent=m;$('cfy').textContent=label||'Eliminar';$('cfy').className=label?(cls||''):'d';$('cfy').onclick=()=>{close_('mConf');fn()};open_('mConf')}
 async function push(body,onFail){
   if(!syncOn()) return;
   try{status('wait','Guardando…');await api(body);status('ok','Sincronizado')}
@@ -527,7 +527,7 @@ function cleanRes(id){
   const l=loans.find(x=>x.id===id),pl=cleanPlan(l);if(!pl.count)return;
   ask('¿Limpiar residuos?','Se ajustarán '+pl.count+' abono(s) para que las cuotas queden exactas (diferencia total '+(pl.net>=0?'+':'−')+cop(Math.abs(pl.net))+'). Después puedes corregir cualquiera con ✏️.',async()=>{
     l.payments=pl.pays;keep();render();hist(id);toast('Residuos limpiados');await push({action:'saveLoan',loan:l});
-  });
+  },'Limpiar');
 }
 function unPlan(l,n){                  // qué hay que quitar para que la cuota n quede sin pagar ni con interés
   const al=alloc(l),slot=n-1,plan={ints:[],red:{},total:0,real:false};
@@ -566,29 +566,54 @@ function ovModal(id,n){
   $('ovb').innerHTML=B.map(([v,t,col,d])=>`<button style="width:100%;margin-top:6px;background:${col};text-align:left;line-height:1.25" onclick="setOv('${id}',${n},'${v}')">${t}<br><small style="font-weight:400;opacity:.95">${d}</small></button>`).join('');
   open_('mOv');
 }
+function markCore(l,n,v){            // aplica Pagada / Pago de interés / Pendiente a la cuota n; devuelve {msg,amt}
+  const c=sched(l)[n-1];if(!c)return{msg:'',amt:0};
+  const plan=unPlan(l,n),pls=applyPlan(l,plan);let msg='',amt=0;
+  if(v==='pend'){l.payments=pls;msg=plan.any?'Cuota '+n+' vuelve a pendiente':c.k==='ok'?'Está pagada con abonos: elimina el abono en la lista':'Ya está pendiente'}
+  else if(v==='ok'){
+    if(c.k==='ok'&&!c.int)msg='La cuota ya está pagada';
+    else{l.payments=pls;const as=manPays(l,n);amt=as.reduce((a,x)=>a+x,0);
+      if(!amt)msg='La cuota ya está cubierta';
+      else{as.forEach(a=>l.payments.push({id:uid(),amount:a,date:today(),method:'Transferencia',note:'Cuota '+n+' marcada como pagada',kind:'cuota',man:n}));msg='Cuota '+n+' pagada: abono de '+cop(amt)}}
+  }else{
+    if(c.int)msg='La cuota ya tiene el interés pagado';
+    else if(c.k==='ok'&&!plan.any)msg='La cuota ya está pagada con abonos';
+    else{l.payments=pls;amt=intPer(l);
+      l.payments.push({id:uid(),amount:amt,date:today(),method:'Transferencia',note:'Cuota '+n+': pago de interés',kind:'interes',man:n});msg='Cuota '+n+': interés de '+cop(amt)+' registrado, se suma una cuota al final'}
+  }
+  return{msg,amt};
+}
 async function setOv(id,n,v){
   const l=loans.find(x=>x.id===id),c=sched(l)[n-1],plan=unPlan(l,n);
   const go=async()=>{
-    let msg='';
-    const pls=applyPlan(l,plan);
-    if(v==='pend'){l.payments=pls;msg=plan.any?'Cuota '+n+' vuelve a pendiente':c.k==='ok'?'Está pagada con abonos: elimina el abono en la lista':'Ya está pendiente'}
-    else if(v==='ok'){
-      if(c.k==='ok'&&!c.int)msg='La cuota ya está pagada';
-      else{l.payments=pls;const as=manPays(l,n),amt=as.reduce((a,x)=>a+x,0);
-        if(!amt)msg='La cuota ya está cubierta';
-        else{as.forEach(a=>l.payments.push({id:uid(),amount:a,date:today(),method:'Transferencia',note:'Cuota '+n+' marcada como pagada',kind:'cuota',man:n}));msg='Cuota '+n+' pagada: abono de '+cop(amt)}}
-    }else{
-      if(c.int)msg='La cuota ya tiene el interés pagado';
-      else if(c.k==='ok'&&!plan.any)msg='La cuota ya está pagada con abonos';
-      else{l.payments=pls;const a=intPer(l);
-        l.payments.push({id:uid(),amount:a,date:today(),method:'Transferencia',note:'Cuota '+n+': pago de interés',kind:'interes',man:n});msg='Cuota '+n+': interés de '+cop(a)+' registrado, se suma una cuota al final'}
-    }
-    close_('mOv');keep();render();hist(id);toast(msg);
+    const r=markCore(l,n,v);
+    close_('mOv');keep();render();hist(id);toast(r.msg);
     await push({action:'saveLoan',loan:l});
   };
   const needs=(v==='pend'&&plan.any)||(v==='ok'&&c.int);
-  if(needs&&plan.real){close_('mOv');ask('¿Cambiar la cuota '+n+'?','Se quitará lo marcado a mano en esta cuota. Los abonos normales no cambian.',go);return}
+  if(needs&&plan.real){close_('mOv');ask('¿Cambiar la cuota '+n+'?','Se quitará lo marcado a mano en esta cuota. Los abonos normales no cambian.',go,'Confirmar');return}
   await go();
+}
+/* ---------- Marcar varias cuotas desde el calendario ---------- */
+let calSel=new Set();
+function calTog(key,on){on?calSel.add(key):calSel.delete(key);cal()}
+function calAll(on){calSel=new Set();if(on)calDay().forEach(x=>calSel.add(x.l.id+'|'+x.c.n));cal()}
+function calDay(){const r=[];loans.forEach(l=>sched(l).forEach(c=>{if(c.date===csel)r.push({l,c})}));return r}
+function calApply(v){
+  const items=[...calSel].map(k=>{const [id,n]=k.split('|');return{id,n:+n}}).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:a.n-b.n);
+  if(!items.length)return;
+  const sim={};let amt=0,cnt=0,already=0;
+  items.forEach(it=>{const L=sim[it.id]||(sim[it.id]=(l=>({...l,payments:(l.payments||[]).map(p=>({...p}))}))(loans.find(x=>x.id===it.id)));
+    const r=markCore(L,it.n,v);if(r.amt>0||(v==='pend'&&/vuelve/.test(r.msg)))cnt++;else already++;amt+=r.amt});
+  const T={ok:'Marcar como pagadas',late:'Registrar pago de interés',pend:'Dejar pendientes'}[v];
+  if(!cnt){toast('Nada que cambiar: '+(already?'ya estaban en ese estado':''));return}
+  const body=v==='pend'?cnt+' cuota(s) vuelven a pendiente (solo lo marcado a mano).':cnt+' registro(s) por '+cop(amt)+(v==='ok'?'. Si un cliente tiene cuotas anteriores sin pagar, también se pagan en orden.':'. Cada uno suma una cuota al final.')+(already?' '+already+' ya estaban así y no cambian.':'');
+  ask(T+'?',body,async()=>{
+    const touched=new Set();
+    items.forEach(it=>{const l=loans.find(x=>x.id===it.id);markCore(l,it.n,v);touched.add(l.id)});
+    calSel=new Set();keep();render();cal();toast('Listo: '+cnt+' cuota(s) actualizadas');
+    for(const id of touched)await push({action:'saveLoan',loan:loans.find(x=>x.id===id)});
+  },'Confirmar');
 }
 
 /* ---------- Abonos e historial ---------- */
@@ -654,8 +679,8 @@ function csv(){
 let cm=new Date(),csel=null;
 const p2=n=>String(n).padStart(2,'0');
 function openCal(){cm=new Date();cm.setDate(1);csel=today();cal();open_('mCal')}
-function calMonth(d){cm.setMonth(cm.getMonth()+d);csel=null;cal()}
-function selDay(d){csel=d;cal()}
+function calMonth(d){cm.setMonth(cm.getMonth()+d);csel=null;calSel=new Set();cal()}
+function selDay(d){csel=d;calSel=new Set();cal()}
 function cal(){
   const y=cm.getFullYear(),m=cm.getMonth(),first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(),map={};
   loans.forEach(l=>sched(l).forEach(c=>(map[c.date]=map[c.date]||[]).push({l,c})));
@@ -673,7 +698,10 @@ function cal(){
   const ord={late:0,pend:1,ok:2};
   it.sort((a,b)=>ord[a.c.k]-ord[b.c.k]||a.l.clientName.localeCompare(b.l.clientName));
   const npend=new Set(it.filter(x=>x.c.k!=='ok').map(x=>nk(x.l.clientName))).size;
-  $('cl').innerHTML=(npend?`<button style="width:100%;margin-bottom:8px;background:#16a34a" onclick="calMsg()">💬 Enviar mensaje por WhatsApp a ${npend} cliente${npend===1?'':'s'}</button>`:'')+(it.length?it.map(({l,c})=>calItem(l,c)).join(''):'<p class="sm">No hay cuotas este día.</p>');
+  const nsel=[...calSel].filter(k=>it.some(x=>x.l.id+'|'+x.c.n===k)).length;
+  const bar=it.length?`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><label style="display:flex;gap:6px;align-items:center;margin:0;font-weight:600"><input type="checkbox" ${nsel===it.length?'checked':''} onchange="calAll(this.checked)" style="width:22px;height:22px;margin:0"> Todos</label><span class="sm" style="margin-left:auto">${nsel} seleccionado${nsel===1?'':'s'}</span></div>`
+    +(nsel?`<div style="display:flex;gap:6px;margin-bottom:8px;position:sticky;top:0;z-index:5"><button style="flex:1;padding:9px 4px;background:#059669" onclick="calApply('ok')">✅ Pagada</button><button style="flex:1;padding:9px 4px;background:#d97706" onclick="calApply('late')">💰 Interés</button><button style="flex:1;padding:9px 4px;background:#2563eb" onclick="calApply('pend')">🔵 Pendiente</button></div>`:''):'';
+  $('cl').innerHTML=bar+(npend?`<button style="width:100%;margin-bottom:8px;background:#16a34a" onclick="calMsg()">💬 Enviar mensaje por WhatsApp a ${npend} cliente${npend===1?'':'s'}</button>`:'')+(it.length?it.map(({l,c})=>calItem(l,c)).join(''):'<p class="sm">No hay cuotas este día.</p>');
   const pre=`${y}-${p2(m+1)}-`,mp=Object.keys(map).filter(d=>d.startsWith(pre)).flatMap(d=>map[d]).filter(x=>x.c.k!=='ok');
   const tsum=mp.reduce((a,x)=>a+x.c.rest,0),lt=mp.filter(x=>x.c.k==='late').reduce((a,x)=>a+x.c.rest,0);
   $('cmt2').innerHTML=`<div class="sm" style="color:#166534;text-transform:capitalize">Próximo a cobrar en ${cm.toLocaleDateString('es-CO',{month:'long'})}</div><b style="font-size:20px">${cop(tsum)}</b> <span class="sm">· ${mp.length} cuota${mp.length===1?'':'s'}${lt?' · vencido '+cop(lt):''}</span>`;
@@ -714,10 +742,12 @@ function msgNext(){
   x.sent=true;setTimeout(msgRender,400);
 }
 
-function calItem(l,c){               // solo nombre del cliente + cuota de ese día
-  const val=c.k==='ok'?c.amt:c.rest;
-  return `<div class="card sp" style="margin-bottom:6px;cursor:pointer" onclick="close_('mCal');hist('${l.id}')"><div><b>${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}</div></div>
-    <div style="text-align:right"><b>${cop(val)}</b><div><span class="pill ${CB[c.k][0]}">${CB[c.k][1]}</span></div></div></div>`;
+function calItem(l,c){               // checkbox para marcar + nombre del cliente (abre el historial) + cuota
+  const val=c.k==='ok'?c.amt:c.rest,key=l.id+'|'+c.n,on=calSel.has(key),ok=c.k==='ok';
+  return `<div class="card" style="margin-bottom:6px;display:flex;gap:10px;align-items:center;${on?'background:#e2e8f0;':''}">
+    <input type="checkbox" ${on?'checked':''} onchange="calTog('${key}',this.checked)" style="width:26px;height:26px;flex:none;margin:0">
+    <div style="flex:1;cursor:pointer" onclick="close_('mCal');hist('${l.id}')"><b style="${ok?'color:#059669':''}">${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}${c.int?' · interés pagado '+cop(c.ip):''}</div></div>
+    <div style="text-align:right"><b style="${ok?'color:#059669':''}">${cop(val)}</b><div>${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés</span>`:`<span class="pill ${CB[c.k][0]}">${CB[c.k][1]}</span>`}</div></div></div>`;
 }
 function calRemind(id,n){
   const l=loans.find(x=>x.id===id),c=sched(l)[n-1];
