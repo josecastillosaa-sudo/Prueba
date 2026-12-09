@@ -692,19 +692,26 @@ function calMsg(){
   $('msgd').textContent='Cuotas del '+csel+' · '+msgL.length+' cliente'+(msgL.length===1?'':'s')+'. WhatsApp abre un chat a la vez: toca "Enviar al siguiente" o el botón de cada cliente.';
   msgRender();open_('mMsg');
 }
+const msgText=x=>$('msgt').value.replace(/\{nombre\}/gi,x.l.clientName.split(' ')[0]).replace(/\{cuota\}/gi,x.c.n+'/'+tot(x.l)).replace(/\{valor\}/gi,cop(x.c.rest));
 function msgRender(){
   $('msgl').innerHTML=msgL.map((x,i)=>`<div class="card sp" style="margin-bottom:6px"><div><b>${esc(x.l.clientName)}</b><div class="sm">${x.l.clientPhone?esc(x.l.clientPhone):'Sin teléfono'} · Cuota ${x.c.n}/${tot(x.l)} · ${cop(x.c.rest)}</div></div>
-    ${x.l.clientPhone?`<button style="padding:8px 10px;${x.sent?'background:#94a3b8':'background:#16a34a'}" onclick="msgSend(${i})">${x.sent?'✓ Enviado':'Enviar'}</button>`:''}</div>`).join('');
+    ${x.l.clientPhone?`<a href="#" onclick="return msgGo(${i},event)" target="_blank" rel="noopener" style="display:inline-block;text-align:center;text-decoration:none;font-weight:700;padding:10px 12px;border-radius:10px;color:#fff;background:${x.sent?'#94a3b8':'#16a34a'}">${x.sent?'✓ Enviado':'Enviar'}</a>`:''}</div>`).join('');
   const nx=msgL.findIndex(x=>!x.sent&&x.l.clientPhone);
   $('msgn').textContent=nx<0?'✓ Todos enviados':'Enviar al siguiente: '+msgL[nx].l.clientName;
   $('msgn').disabled=nx<0;
 }
-function msgSend(i){
-  const x=msgL[i];if(!x||!x.l.clientPhone)return;
-  const t=$('msgt').value.replace(/\{nombre\}/gi,x.l.clientName.split(' ')[0]).replace(/\{cuota\}/gi,x.c.n+'/'+tot(x.l)).replace(/\{valor\}/gi,cop(x.c.rest));
-  x.sent=true;msgRender();openWa(x.l,t);
+function msgGo(i,ev){                // toque real sobre el enlace: entra directo al chat de WhatsApp con el mensaje
+  const x=msgL[i];if(!x||!x.l.clientPhone)return false;
+  ev.currentTarget.href=waUrl(x.l,msgText(x));
+  x.sent=true;setTimeout(msgRender,400);
+  return true;
 }
-function msgNext(){const i=msgL.findIndex(x=>!x.sent&&x.l.clientPhone);if(i>=0)msgSend(i)}
+function msgNext(){
+  const i=msgL.findIndex(x=>!x.sent&&x.l.clientPhone);if(i<0)return;
+  const x=msgL[i],a=document.createElement('a');a.href=waUrl(x.l,msgText(x));a.target='_blank';a.rel='noopener';
+  document.body.appendChild(a);a.click();a.remove();
+  x.sent=true;setTimeout(msgRender,400);
+}
 
 function calItem(l,c){               // solo nombre del cliente + cuota de ese día
   const val=c.k==='ok'?c.amt:c.rest;
@@ -1122,9 +1129,12 @@ function pdfCard(l){
   return new Blob([Uint8Array.from(pdf,c=>c.charCodeAt(0))],{type:'application/pdf'});
 }
 const blobToB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(b)});
+function waUrl(l,text){
+  let ph=String(l.clientPhone||'').replace(/\D/g,'');if(ph.length===10&&ph[0]==='3')ph='57'+ph;
+  return 'https://wa.me/'+ph+'?text='+encodeURIComponent(text);
+}
 function openWa(l,text){             // abre directo el chat del cliente
-  let ph=l.clientPhone.replace(/\D/g,'');if(ph.length===10&&ph[0]==='3')ph='57'+ph;
-  const u='https://wa.me/'+ph+'?text='+encodeURIComponent(text);
+  const u=waUrl(l,text);
   if(!window.open(u,'_blank'))location.href=u;
 }
 function dlBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()}
