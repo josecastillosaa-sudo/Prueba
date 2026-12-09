@@ -117,7 +117,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <label>Cliente</label><div style="position:relative"><input id="fn" oninput="pickCli();showCli(0)" onfocus="showCli(1)" autocomplete="off" style="padding-right:44px"><button type="button" onclick="toggleCli()" aria-label="Ver clientes" style="position:absolute;right:4px;top:4px;bottom:4px;width:38px;padding:0;background:#e2e8f0;color:#334155;border-radius:8px">▾</button>
     <div id="dlc" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;max-height:220px;overflow:auto;background:#fff;border:1px solid var(--b);border-radius:10px;box-shadow:0 8px 20px rgba(15,23,42,.18);z-index:30"></div></div>
   <p class="sm" id="fcn" style="margin:4px 0 0"></p>
-  <label>Teléfono</label><input id="fp" inputmode="tel">
+  <input id="fp" type="hidden">   <!-- el teléfono viene de los datos del cliente -->
   <div class="row"><div><label>Capital</label><input id="fa" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoney(this);calc()"></div>
   <div><label>Interés mensual %</label><input id="fi" type="number" min="0" step="any" value="20" oninput="$('fq').value='';$('fq').dataset.t='';$('fv').dataset.t='';calc()"></div></div>
   <div class="row"><div><label>Cuotas</label><input id="fc" type="number" min="1" value="1" oninput="calc()"></div>
@@ -791,7 +791,8 @@ function ensureClients(){            // todo cliente con préstamos queda guarda
 }
 function pickCli(){
   const c=clients.find(x=>nk(x.name)===nk($('fn').value));
-  if(c&&!$('fp').value)$('fp').value=c.phone||'';
+  if(c)$('fp').value=c.phone||$('fp').value;                 // el teléfono sale de los datos del cliente
+  else if(!$('lid').value)$('fp').value='';
   const n=c?cntLoans(c.name):0;
   $('fcn').textContent=c?`Cliente guardado · ${n} préstamo${n===1?'':'s'} realizado${n===1?'':'s'}`:'';
 }
