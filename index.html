@@ -255,7 +255,7 @@ body.locked>header,body.locked>main{visibility:hidden}
 <div class="modal" id="mOv"><div class="box">
   <h3 id="ovt" style="margin:0 0 4px"></h3><p class="sm" id="ovs" style="margin-top:0"></p>
   <div id="ovb"></div>
-  <button class="l" style="width:100%;margin-top:10px" onclick="close_('mOv')">Cancelar</button>
+  <button class="l" style="width:100%;margin-top:10px" onclick="close_('mOv')">Cerrar</button>
 </div></div>
 <div class="modal" id="mConf"><div class="box">
   <h3 id="cft"></h3><p class="sm" id="cfm"></p>
@@ -561,15 +561,19 @@ function ovModal(id,n){
   $('ovs').textContent='Vence '+c.date+' · '+cop(c.amt)+' · actual: '+cur+(c.man?' (marcada a mano)':'');
   const dP=c.k==='ok'&&!c.int?'Ya está pagada':'Registra abono(s) por '+cop(pay)+' y baja el saldo'+(c.int?' (quita antes el interés pagado)':'');
   const dV=c.int?'Ya tiene el interés pagado':c.k==='ok'&&!plan.any?'Ya está pagada con abonos':'Registra solo el interés de '+cop(intr)+'; el valor de la cuota pasa a una cuota nueva al final'+(plan.total>0?' (antes quita lo abonado a esta cuota)':'');
-  const dN=plan.any?'Revierte lo marcado a mano (el pago de interés o el abono de «Pagada») y la cuota vuelve a pendiente. No toca los abonos normales ni las demás cuotas':c.k==='ok'?'Está pagada con abonos: para cambiarla elimina ese abono en la lista de abonos':'Ya está pendiente';
+  const dN=plan.any?'Revierte lo marcado a mano (el pago de interés o el abono de «Pagada») y la cuota vuelve a pendiente. No toca los abonos normales ni las demás cuotas':c.k==='ok'?'Está pagada con abonos: para cambiarla quita o edita su abono aquí abajo («Abonos de esta cuota»)':'Ya está pendiente';
   const B=[['ok','✅ Pagada','#059669',dP],['late','💰 Pago de interés','#d97706',dV],['pend','🔵 Pendiente','#2563eb',dN]];
   $('ovb').innerHTML=B.map(([v,t,col,d])=>`<button style="width:100%;margin-top:6px;background:${col};text-align:left;line-height:1.25" onclick="setOv('${id}',${n},'${v}')">${t}<br><small style="font-weight:400;opacity:.95">${d}</small></button>`).join('');
+  const al=alloc(l),slot=n-1,DL=payDeltas(l);
+  const rel=(l.payments||[]).filter(p=>{const r=al.map[p.id];return r&&(p.kind==='interes'?r.f===slot:(r.parts||{})[slot]>0.5)}).sort(byDate);
+  $('ovb').innerHTML+=`<h4 style="margin:16px 0 6px">Abonos de esta cuota</h4>`+(rel.length?rel.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''}${DL[p.id]?` <span class="pill" style="background:#fee2e2;color:#b91c1c">residuo ${DL[p.id]>0?'+':'−'}${cop(Math.abs(DL[p.id]))}</span>`:''}
+      <div class="sm">${p.date} · ${esc(p.method||'')}${p.man?' ✎':''}</div></div><div style="display:flex;gap:6px">${DL[p.id]?`<button class="l" title="Dejar exacto" onclick="close_('mOv');fixPay('${l.id}','${p.id}')">🧹</button>`:''}<button class="l" onclick="close_('mOv');editPay('${l.id}','${p.id}')">✏️</button><button class="l" onclick="close_('mOv');delPay('${l.id}','${p.id}')">🗑</button></div></div>`).join(''):'<p class="sm">Esta cuota no tiene abonos.</p>');
   open_('mOv');
 }
 function markCore(l,n,v){            // aplica Pagada / Pago de interés / Pendiente a la cuota n; devuelve {msg,amt}
   const c=sched(l)[n-1];if(!c)return{msg:'',amt:0};
   const plan=unPlan(l,n),pls=applyPlan(l,plan);let msg='',amt=0;
-  if(v==='pend'){l.payments=pls;msg=plan.any?'Cuota '+n+' vuelve a pendiente':c.k==='ok'?'Está pagada con abonos: elimina el abono en la lista':'Ya está pendiente'}
+  if(v==='pend'){l.payments=pls;msg=plan.any?'Cuota '+n+' vuelve a pendiente':c.k==='ok'?'Está pagada con abonos: quita o edita su abono en «Abonos de esta cuota»':'Ya está pendiente'}
   else if(v==='ok'){
     if(c.k==='ok'&&!c.int)msg='La cuota ya está pagada';
     else{l.payments=pls;const as=manPays(l,n);amt=as.reduce((a,x)=>a+x,0);
@@ -655,9 +659,9 @@ function hist(id){
     <div class="sm">${c.int?'Su valor '+cop(c.amt)+' pasó a una cuota nueva al final':cop(c.k==='ok'?c.amt:c.rest)+(c.part?' · abonado '+cop(c.part):'')}</div></div><div style="text-align:right">${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés pagado ${cop(c.ip)}${c.man?' ✎':''}</span>`:`<span class="pill ${CB[c.k][0]}">${CB[c.k][1]}${c.man?' ✎':''}</span>`}</div></div>`).join('');
   const ps=(l.payments||[]).slice().reverse(),DL=payDeltas(l);
   $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${DL[p.id]?`<span class="pill" style="background:#fee2e2;color:#b91c1c">residuo ${DL[p.id]>0?'+':'−'}${cop(Math.abs(DL[p.id]))}</span>`:''} ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''} <span class="sm">${esc(p.method)}${p.man?' ✎':''}</span>
-    <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div><div style="display:flex;gap:6px">${DL[p.id]?`<button class="l" title="Dejar exacto" onclick="fixPay('${l.id}','${p.id}')">🧹</button>`:''}<button class="l" onclick="editPay('${l.id}','${p.id}')">✏️</button><button class="l" onclick="delPay('${l.id}','${p.id}')">🗑</button></div></div>`).join('')
+    <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div></div>`).join('')
     :'<p class="sm">Aún no hay abonos.</p>';
-  {const cp=cleanPlan(l);if(cp.count)$('hp').innerHTML=`<div class="card" style="margin-bottom:8px;background:#fef3c7;border:1px solid #fcd34d"><div class="sm" style="color:#92400e">⚠️ ${cp.count} abono${cp.count===1?'':'s'} con diferencias de menos de $1.000 están descuadrando las cuotas.</div><button style="width:100%;margin-top:6px;background:#d97706" onclick="cleanRes('${l.id}')">🧹 Limpiar residuos</button></div>`+$('hp').innerHTML}
+  {const cp=cleanPlan(l);if(cp.count)$('hc').innerHTML=`<div class="card" style="margin-bottom:8px;background:#fef3c7;border:1px solid #fcd34d"><div class="sm" style="color:#92400e">⚠️ ${cp.count} abono${cp.count===1?'':'s'} con diferencias de menos de $1.000 están descuadrando las cuotas.</div><button style="width:100%;margin-top:6px;background:#d97706" onclick="cleanRes('${l.id}')">🧹 Limpiar residuos</button></div>`+$('hc').innerHTML}
   $('hw').onclick=()=>pdfDownload(id);$('he').onclick=()=>editLoan(id);$('hd').onclick=()=>delLoan(id);open_('mHist');
 }
 function delPay(lid,pid){
