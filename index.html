@@ -353,13 +353,15 @@ function dueDate(l,i,shift){
 }
 function alloc(l){
   const n=l.installments,amt=Array.from({length:n},(_,i)=>Math.max(0,i===n-1?l.totalAmount-l.installmentAmount*(n-1):l.installmentAmount));
-  const org=amt.slice(),cov=new Array(n).fill(0),ipay=new Array(n).fill(0),int=new Array(n).fill(false),split=new Array(n).fill(0),map={};
+  const org=amt.slice(),cov=new Array(n).fill(0),ipay=new Array(n).fill(0),int=new Array(n).fill(false),split=new Array(n).fill(0),sto={},map={};
   (l.payments||[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(p=>{
     const open=i=>amt[i]-cov[i]>0.5;
     if(p.pin&&p.pin.length){               // abono fijado a cuotas concretas: no lo mueven los demás abonos
       const rec=map[p.id]={f:p.pin[0].n-1,tail:p.pin.slice(1).map(e=>e.n-1),parts:{},sur:0,short:0,pinned:true};
       p.pin.forEach((e,k)=>{const s=e.n-1;if(s<0||s>=amt.length)return;const x=Math.min(e.a,Math.max(0,amt[s]-cov[s]));cov[s]+=x;rec.parts[s]=(rec.parts[s]||0)+x;
-        if(e.close&&amt[s]-cov[s]>0.5){const mv=amt[s]-cov[s];amt[s]=cov[s];split[s]=mv;amt.push(mv);org.push(mv);cov.push(0);ipay.push(0);int.push(false);split.push(0)}});
+        if(e.close&&amt[s]-cov[s]>0.5){const mv=amt[s]-cov[s],t=(e.to||0)-1;amt[s]=cov[s];split[s]=mv;
+          if(t>=0&&t<amt.length&&t!==s){amt[t]+=mv;org[t]+=mv;sto[s]=t+1}   // lo que faltó se suma a otra cuota elegida
+          else{amt.push(mv);org.push(mv);cov.push(0);ipay.push(0);int.push(false);split.push(0)}}});
       return;
     }
     if(p.kind==='interes'){                // solo interés: esa cuota queda saldada en interés y su valor pasa a una cuota nueva al final
@@ -376,7 +378,7 @@ function alloc(l){
     for(let j=amt.length-1;j>f&&a>0.5;j--){const y=Math.min(a,amt[j]-cov[j]);if(y>0){cov[j]+=y;a-=y;rec.tail.push(j);rec.parts[j]=y}} // sobrante: desde la última hacia atrás
     rec.sur=rec.tail.reduce((q,j)=>q+rec.parts[j],0);rec.short=Math.max(0,amt[f]-cov[f]);
   });
-  return{amt,cov,map,org,ipay,int,split};
+  return{amt,cov,map,org,ipay,int,split,sto};
 }
 const tot=l=>alloc(l).amt.length;
 function st(l){
@@ -388,11 +390,11 @@ function st(l){
   return{paid,rem,label,next,ixp,k,due};
 }
 function sched(l){
-  const {amt,cov,org,ipay,int,split}=alloc(l);
+  const {amt,cov,org,ipay,int,split,sto}=alloc(l);
   return amt.map((a,i)=>{
     const need=Math.max(0,a-cov[i]),date=dueDate(l,i+1),ok=need<=0.5,o=(l.payments||[]).some(p=>p.man===i+1);
     const k=ok?'ok':(date<today()?'late':'pend');
-    return{n:i+1,date,amt:org[i],rest:need,k,part:ok?0:cov[i],def:false,orig:date,ip:ipay[i],int:int[i],split:split[i],extra:i>=l.installments,man:o};
+    return{n:i+1,date,amt:org[i],rest:need,k,part:ok?0:cov[i],def:false,orig:date,ip:ipay[i],int:int[i],split:split[i],splitTo:sto[i]||0,extra:i>=l.installments,man:o};
   });
 }
 const CB={ok:['paid','Pagada'],late:['overdue','Vencida'],pend:['pendb','Pendiente']};
@@ -574,7 +576,7 @@ function ovModal(id,n){
   const rel=(l.payments||[]).filter(p=>{const r=al.map[p.id];return r&&(p.kind==='interes'?r.f===slot:(r.parts||{})[slot]>0.5)}).sort(byDate);
   $('ovb').innerHTML+=`<h4 style="margin:16px 0 6px">Abonos de esta cuota</h4>`+(rel.length?rel.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''}${DL[p.id]?` <span class="pill" style="background:#fee2e2;color:#b91c1c">residuo ${DL[p.id]>0?'+':'−'}${cop(Math.abs(DL[p.id]))}</span>`:''}
       <div class="sm">${p.date} · ${esc(p.method||'')}${p.man?' ✎':''}</div></div><div style="display:flex;gap:6px">${DL[p.id]?`<button class="l" title="Dejar exacto" onclick="close_('mOv');fixPay('${l.id}','${p.id}')">🧹</button>`:''}<button class="l" onclick="close_('mOv');editPay('${l.id}','${p.id}')">✏️</button><button class="l" onclick="close_('mOv');delPay('${l.id}','${p.id}')">🗑</button></div></div>`).join(''):'<p class="sm">Esta cuota no tiene abonos.</p>');
-  if(c.k!=='ok'){AB={id,n,sel:null};abPrev()}
+  if(c.k!=='ok'){AB={id,n,sel:null,to:null};abPrev()}
   open_('mOv');
 }
 let AB={id:'',n:0,sel:null};
@@ -588,13 +590,15 @@ function abCard(l,c){
 function abPlan(l,n,a){
   const S=sched(l),c=S[n-1],rest=c.rest;
   if(a<=0.5)return{err:'Escribe el monto del abono'};
-  if(a<rest-0.5)return{pin:[{n,a,close:true}],short:rest-a,over:0,left:0,cand:[],rest,sel:new Map()};
+  if(a<rest-0.5){const cand=S.filter(x=>x.n!==n&&x.k!=='ok').sort((x,y)=>x.n-y.n),to=AB.to&&cand.some(x=>x.n===AB.to)?AB.to:null;
+    return{pin:[{n,a,close:true,to}],short:rest-a,over:0,left:0,cand,rest,sel:new Map(),to}}
   const over=a-rest,cand=S.filter(x=>x.n!==n&&x.k!=='ok').sort((x,y)=>y.n-x.n);
   let sel=AB.sel;if(!sel){sel=new Map();let o=over;for(const x of cand){if(o<=0.5)break;const y=Math.min(x.rest,o);sel.set(x.n,y);o-=y}}
   const pin=[{n,a:rest}],fin=new Map();let o=over;
   cand.forEach(x=>{if(!sel.has(x.n))return;const y=Math.max(0,Math.min(Number(sel.get(x.n))||0,x.rest,o));fin.set(x.n,y);if(y>0.5){pin.push({n:x.n,a:y});o-=y}});
   return{pin,short:0,over,left:o>0.5?o:0,cand,sel:fin,rest};
 }
+function abTo(k){AB.to=k||null;abPrev()}
 function abToggle(k){
   const l=loans.find(x=>x.id===AB.id),a=num($('abm').value),P=abPlan(l,AB.n,a);
   const s=new Map(P.sel);if(s.has(k))s.delete(k);else{if(P.left<=0.5)return;const x=P.cand.find(z=>z.n===k);s.set(k,Math.min(x.rest,P.left))}AB.sel=s;abPrev();
@@ -608,7 +612,9 @@ function abPrev(){
   const l=loans.find(x=>x.id===AB.id);if(!l)return;const a=num($('abm').value),P=abPlan(l,AB.n,a),box=$('abprev');
   if(P.err){box.textContent=P.err;return}
   let h='';
-  if(P.short>0.5)h=`Cuota ${AB.n}: se cierra con ${cop(a)} y los <b>${cop(P.short)}</b> que faltan pasan a una <b>cuota nueva al final</b>.`;
+  if(P.short>0.5){h=`Cuota ${AB.n}: se cierra con ${cop(a)}. Los <b>${cop(P.short)}</b> que faltan, ¿a dónde van?`;
+    const R=(v,t)=>`<label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="radio" name="abto" style="width:auto" ${(P.to||0)===v?'checked':''} onchange="abTo(${v})"><span>${t}</span></label>`;
+    h+=R(0,'Cuota nueva al final')+P.cand.map(x=>R(x.n,`Sumar a la cuota ${x.n} · ${x.date} (quedaría en ${cop(x.rest+P.short)})`)).join('')}
   else{h=`Cuota ${AB.n}: queda <b>pagada</b> (${cop(P.rest)}).`;
     if(P.over>0.5){h+=`<br>Sobran <b>${cop(P.over)}</b>. Marca las cuotas y escribe cuánto va a cada una:`;
       h+=P.cand.length?P.cand.map(x=>{const on=P.sel.has(x.n),v=P.sel.get(x.n)||0;return `<div style="display:flex;gap:8px;align-items:center;margin-top:6px;${!on&&P.left<=0.5?'opacity:.4':''}"><input type="checkbox" style="width:auto" ${on?'checked':''} ${!on&&P.left<=0.5?'disabled':''} onchange="abToggle(${x.n})"><span style="flex:1">Cuota ${x.n} · ${x.date}<br>falta ${cop(x.rest)}</span>${on?`<input inputmode="numeric" style="width:110px;margin:0" value="${fmtNum(v)}" oninput="abAmt(${x.n},this,0)" onchange="abAmt(${x.n},this,1)">`:''}</div>`}).join(''):'<br>No hay otras cuotas pendientes.';
@@ -707,7 +713,7 @@ function hist(id){
     <div class="card k"><span>Total</span><b>${cop(l.totalAmount)}</b></div><div class="card k"><span>Saldo</span><b>${cop(s.rem)}</b></div><div class="card k" style="background:#dcfce7"><span>Total pagado (con intereses)</span><b>${cop(s.paid+s.ixp)}</b></div></div>`;
   $('hnotes').innerHTML=l.notes?`<div class="card" style="margin:10px 0;background:#fffbeb">📝 <b>Notas</b><div style="white-space:pre-wrap;margin-top:4px">${esc(l.notes)}</div></div>`:'';
   $('hc').innerHTML=sched(l).map(c=>`<div class="card sp" style="margin-bottom:6px;cursor:pointer" onclick="ovModal('${l.id}',${c.n})"><div><b>Cuota ${c.n}/${tot(l)}</b> · ${c.date}${c.extra?' <span class="sm">(cuota extra)</span>':''}
-    <div class="sm">${c.int?'Su valor '+cop(c.amt)+' pasó a una cuota nueva al final':c.split?'Faltaron '+cop(c.split)+': pasaron a una cuota nueva al final':cop(c.k==='ok'?c.amt:c.rest)+(c.part?' · abonado '+cop(c.part):'')}</div></div><div style="text-align:right">${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés pagado ${cop(c.ip)}${c.man?' ✎':''}</span>`:`<span class="pill ${CB[c.k][0]}">${CB[c.k][1]}${c.man?' ✎':''}</span>`}</div></div>`).join('');
+    <div class="sm">${c.int?'Su valor '+cop(c.amt)+' pasó a una cuota nueva al final':c.split?'Faltaron '+cop(c.split)+': pasaron '+(c.splitTo?'a la cuota '+c.splitTo:'a una cuota nueva al final'):cop(c.k==='ok'?c.amt:c.rest)+(c.part?' · abonado '+cop(c.part):'')}</div></div><div style="text-align:right">${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés pagado ${cop(c.ip)}${c.man?' ✎':''}</span>`:`<span class="pill ${CB[c.k][0]}">${CB[c.k][1]}${c.man?' ✎':''}</span>`}</div></div>`).join('');
   const ps=(l.payments||[]).slice().reverse(),DL=payDeltas(l);
   $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${DL[p.id]?`<span class="pill" style="background:#fee2e2;color:#b91c1c">residuo ${DL[p.id]>0?'+':'−'}${cop(Math.abs(DL[p.id]))}</span>`:''} ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''} <span class="sm">${esc(p.method)}${p.man?' ✎':''}</span>
     <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div></div>`).join('')
@@ -1218,7 +1224,7 @@ function pdfCard(l){
   rows.forEach((r,i)=>{
     const y=R0+i*RH;if(i%2)box(16,y,328,RH,'#f8fafc');
     txt(r.n+'/'+tot(l),24,y+16,10,'#0f172a',1);
-    txt(fdate(r.date),84,y+16,10,'#334155');if(r.int)txt('interés pagado '+cop(r.ip),84,y+24,6.5,'#92400e');else if(r.split)txt('faltaron '+cop(r.split)+' → cuota nueva',84,y+24,6.5,'#92400e');else if(r.extra)txt('cuota extra',84,y+24,6.5,'#94a3b8');
+    txt(fdate(r.date),84,y+16,10,'#334155');if(r.int)txt('interés pagado '+cop(r.ip),84,y+24,6.5,'#92400e');else if(r.split)txt('faltaron '+cop(r.split)+(r.splitTo?' → cuota '+r.splitTo:' → cuota nueva'),84,y+24,6.5,'#92400e');else if(r.extra)txt('cuota extra',84,y+24,6.5,'#94a3b8');
     txt(cop(r.k==='ok'?r.amt:r.rest),VX,y+16,10,'#0f172a',1,'r');
     if(!l.pdfSim){const c=r.int?['Solo interés','#fef3c7','#92400e']:r.split?['Abono parcial','#fef3c7','#92400e']:ST[r.k];box(262,y+5,74,15,c[1]);txt(c[0],299,y+16,8,c[2],1,'c')}
   });
