@@ -154,7 +154,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <div id="hnotes"></div><h4 style="margin-bottom:0">Calendario de cuotas</h4><p class="sm" style="margin:2px 0 6px">Toca una cuota para marcarla a mano: Pagada registra el abono, Vencida registra abono de interés (✎ = marcada a mano).</p><div id="hc"></div>
   <h4>Abonos</h4><div id="hp"></div>
   <div class="row" style="margin-top:12px;flex-wrap:wrap">
-    <button class="s" id="hw">📲 WhatsApp</button><button class="s" id="he">Editar</button><button class="d" id="hd">Eliminar</button>
+    <button class="s" id="hw">📄 PDF</button><button class="s" id="he">Editar</button><button class="d" id="hd">Eliminar</button>
   </div>
 </div></div>
 
@@ -632,7 +632,7 @@ function hist(id){
     <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div><div style="display:flex;gap:6px">${DL[p.id]?`<button class="l" title="Dejar exacto" onclick="fixPay('${l.id}','${p.id}')">🧹</button>`:''}<button class="l" onclick="editPay('${l.id}','${p.id}')">✏️</button><button class="l" onclick="delPay('${l.id}','${p.id}')">🗑</button></div></div>`).join('')
     :'<p class="sm">Aún no hay abonos.</p>';
   {const cp=cleanPlan(l);if(cp.count)$('hp').innerHTML=`<div class="card" style="margin-bottom:8px;background:#fef3c7;border:1px solid #fcd34d"><div class="sm" style="color:#92400e">⚠️ ${cp.count} abono${cp.count===1?'':'s'} con diferencias de menos de $1.000 están descuadrando las cuotas.</div><button style="width:100%;margin-top:6px;background:#d97706" onclick="cleanRes('${l.id}')">🧹 Limpiar residuos</button></div>`+$('hp').innerHTML}
-  $('hw').onclick=()=>wa(id);$('he').onclick=()=>editLoan(id);$('hd').onclick=()=>delLoan(id);open_('mHist');
+  $('hw').onclick=()=>pdfDownload(id);$('he').onclick=()=>editLoan(id);$('hd').onclick=()=>delLoan(id);open_('mHist');
 }
 function delPay(lid,pid){
   ask('¿Eliminar este abono?','El saldo del cliente volverá a subir.',async()=>{
@@ -1147,6 +1147,10 @@ async function sendPdf(id,toWa){
   dlBlob(blob,name);toast('PDF descargado');
 }
 const wa=id=>sendPdf(id,true);
+function pdfDownload(id){            // solo descarga el PDF del calendario (sin abrir WhatsApp)
+  const l=loans.find(x=>x.id===id);if(!l)return;
+  dlBlob(pdfCard(l),'Calendario_'+l.clientName.replace(/[^A-Za-z0-9]+/g,'_')+'.pdf');toast('PDF descargado');
+}
 
 /* ---------- Configuración ---------- */
 function saveCfg(){
