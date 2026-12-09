@@ -716,7 +716,7 @@ function msgNext(){
 
 function calItem(l,c){               // solo nombre del cliente + cuota de ese día
   const val=c.k==='ok'?c.amt:c.rest;
-  return `<div class="card sp" style="margin-bottom:6px"><div><b>${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}</div></div>
+  return `<div class="card sp" style="margin-bottom:6px;cursor:pointer" onclick="close_('mCal');hist('${l.id}')"><div><b>${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}</div></div>
     <div style="text-align:right"><b>${cop(val)}</b><div><span class="pill ${CB[c.k][0]}">${CB[c.k][1]}</span></div></div></div>`;
 }
 function calRemind(id,n){
