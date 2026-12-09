@@ -1210,7 +1210,12 @@ function pdfCard(l){
   const AL=alloc(l),det=rows.map(()=>[]),fd2=d=>d.split('-').reverse().join('/');
   if(!l.pdfSim)(l.payments||[]).slice().sort(byDate).forEach(p=>{const r=AL.map[p.id]||{};
     if(p.kind==='interes'){if(r.f>=0&&det[r.f])det[r.f].push({l:'Interés '+fd2(p.date)+' · '+(p.method||'Transferencia'),r:cop(p.amount)});return}
-    Object.keys(r.parts||{}).forEach(k=>{k=+k;if(r.parts[k]>0.5&&det[k])det[k].push({l:'Abono '+fd2(p.date)+' · '+(p.method||'Transferencia'),r:cop(r.parts[k])})})});
+    const ks=Object.keys(r.parts||{}).map(Number).filter(k=>r.parts[k]>0.5&&det[k]).sort((x,y)=>x-y),m=p.method||'Transferencia';
+    const o=ks.filter(k=>k!==r.f);   // si el abono pasó de la cuota, la principal muestra el total y las otras el sobrante
+    ks.forEach(k=>{
+      if(k===r.f){det[k].push({l:'Abono '+fd2(p.date)+' · '+m,r:cop(o.length?p.amount:r.parts[k])});
+        if(o.length)det[k].push({l:'Aplicó '+o.map(j=>cop(r.parts[j])+' a la cuota '+(j+1)).join(' · '),r:'',g:0})}
+      else det[k].push({l:'Sobrante abono '+fd2(p.date)+' (cuota '+((r.f||0)+1)+')',r:cop(r.parts[k])})})});
   rows.forEach((r,i)=>{if(r.split)det[i].push({l:'Faltaron '+cop(r.split)+': '+(r.splitTo?'a la cuota '+r.splitTo:'a cuota nueva al final'),r:''});
     else if(r.extra&&!det[i].length)det[i].push({l:'cuota extra',r:'',g:1})});
   const RHs=det.map(d=>RH+Math.max(0,d.length-1)*8),TH=RHs.reduce((a,b)=>a+b,0),H=R0+TH+104;
