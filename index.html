@@ -1210,7 +1210,7 @@ function pdfCard(l){
   const AL=alloc(l),det=rows.map(()=>[]),fd2=d=>d.split('-').reverse().join('/');
   const fs2=d=>d.split('-').reverse().slice(0,2).join('/');
   if(!l.pdfSim)(l.payments||[]).slice().sort(byDate).forEach(p=>{const r=AL.map[p.id]||{};
-    if(p.kind==='interes'){return}   // el interés ya se ve en la etiqueta «Solo interés»
+    if(p.kind==='interes'){if(r.f>=0&&det[r.f])det[r.f].push({l:'',r:cop(p.amount)});return}   // interés: solo el monto, bajo el valor
     const ks=Object.keys(r.parts||{}).map(Number).filter(k=>r.parts[k]>0.5&&det[k]).sort((x,y)=>x-y);
     const o=ks.filter(k=>k!==r.f);   // si el abono pasó de la cuota, la principal muestra el total y las otras el sobrante
     ks.forEach(k=>{
@@ -1245,7 +1245,7 @@ function pdfCard(l){
     const y=ry,h=RHs[i];ry+=h;if(i%2)box(16,y,328,h,'#f8fafc');
     txt(r.n+'/'+tot(l),24,y+16,10,'#0f172a',1);
     txt(fdate(r.date),84,y+16,10,'#334155');
-    det[i].forEach((d,k)=>{const c=d.g?'#94a3b8':'#92400e';txt(d.l,84,y+24+k*8,6.5,c);if(d.r)txt(d.r,VX,y+24+k*8,6.5,c,1,'r')});
+    det[i].forEach((d,k)=>{const c=d.g?'#94a3b8':'#92400e';if(d.l)txt(d.l,84,y+24+k*8,6.5,c);if(d.r)txt(d.r,VX,y+24+k*8,6.5,c,1,'r')});
     txt(cop(r.k==='ok'?r.amt:r.rest),VX,y+16,10,'#0f172a',1,'r');
     if(!l.pdfSim){const c=r.int?['Solo interés','#fef3c7','#92400e']:r.split?['Abono parcial','#fef3c7','#92400e']:(r.k!=='ok'&&r.part>0.5)?['Abono','#fef3c7','#92400e']:ST[r.k];box(262,y+5,74,15,c[1]);txt(c[0],299,y+16,8,c[2],1,'c')}
   });
