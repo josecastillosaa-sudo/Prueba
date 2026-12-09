@@ -218,7 +218,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <label>Parentesco</label><input id="crp" placeholder="Ej. madre, hermano, esposa">
   <label>Cédula</label><input id="crc" inputmode="numeric">
   <label>Dirección</label><input id="crd">
-  <label>Celular</label><input id="crl" inputmode="tel">
+  <label>Teléfono</label><input id="crl" inputmode="tel">
   <label>Notas</label><textarea id="ceo" rows="2"></textarea>
   <div class="row" style="margin-top:12px"><button class="l" onclick="close_('mCe')">Cancelar</button><button onclick="cliSave()">Guardar</button></div>
   <button class="d" id="ced" style="width:100%;margin-top:8px;display:none" onclick="cliDel()">Eliminar cliente</button>
@@ -819,7 +819,7 @@ function cliRender(){
     <div class="sm">${esc(c.phone)||'Sin teléfono'}${c.notes?' · 📝 '+esc(c.notes):''}</div>
     <div class="sm" style="margin-top:4px">${row('Cédula',c.cedula)}${row('Dirección',c.direccion)}${row('Cuenta',c.cuenta)}</div>
     ${hasRef?`<details class="sm" style="margin-top:4px"><summary>👪 Referencia familiar${r.nombre?': '+esc(r.nombre):''}</summary>
-      ${row('Nombre',r.nombre)}${row('Parentesco',r.parentesco)}${row('Cédula',r.cedula)}${row('Dirección',r.direccion)}${row('Celular',r.celular)}</details>`:''}
+      ${row('Nombre',r.nombre)}${row('Parentesco',r.parentesco)}${row('Cédula',r.cedula)}${row('Dirección',r.direccion)}${row('Teléfono',r.celular)}</details>`:''}
     <div class="sm" style="margin-top:4px">Activos ${t.act} · Prestado ${cop(t.lent)}</div>
     <div class="row" style="margin-top:8px"><button style="padding:7px" onclick="cliLoan('${c.id}')">Nuevo préstamo</button><button class="s" style="padding:7px" onclick="cliEdit('${c.id}')">Editar</button></div></div>`}).join('')
     :'<p class="sm">No hay clientes para mostrar.</p>';
