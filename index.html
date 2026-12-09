@@ -142,7 +142,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <label>Monto</label><input id="pa" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoney(this)">
   <div class="row" style="margin-top:6px"><button class="l" onclick="fillPay(0)">Cuota</button><button class="l" onclick="fillPay(1)">Saldo total</button></div>
   <div class="row"><div><label>Fecha</label><input id="pd" type="date"></div>
-  <div><label>Método</label><select id="pm"><option>Efectivo</option><option>Transferencia</option><option>Nequi</option><option>Daviplata</option></select></div></div>
+  <div><label>Método</label><select id="pm"><option>Efectivo</option><option selected>Transferencia</option></select></div></div>
   <label>Nota</label><input id="pn">
   <div class="row" style="margin-top:12px"><button class="l" onclick="close_('mPay')">Cancelar</button><button onclick="savePay()">Guardar</button></div>
 </div></div>
@@ -594,14 +594,15 @@ async function setOv(id,n,v){
 function payModal(id){
   const l=loans.find(x=>x.id===id),s=st(l);
   $('pid').value=id;$('pinfo').textContent=`${l.clientName} · Saldo ${cop(s.rem)}`;
-  $('pa').value=fmtNum(Math.min(s.due||l.installmentAmount,s.rem));$('pd').value=today();$('pn').value='';$('pk').value='cuota';$('pkh').style.display='none';$('pedit').value='';$('pt').textContent='Registrar abono';open_('mPay');
+  $('pa').value=fmtNum(Math.min(s.due||l.installmentAmount,s.rem));$('pd').value=today();$('pn').value='';$('pk').value='cuota';$('pkh').style.display='none';$('pedit').value='';$('pm').value='Transferencia';$('pt').textContent='Registrar abono';open_('mPay');
 }
 function editPay(lid,pid){            // corregir el monto, fecha o nota de un abono ya registrado
   const l=loans.find(x=>x.id===lid),p=(l.payments||[]).find(x=>x.id===pid);if(!p)return;
   $('pid').value=lid;$('pedit').value=pid;$('pt').textContent='Editar abono';$('pinfo').textContent=`${l.clientName} · Saldo ${cop(st(l).rem)}`;
   $('pk').value=p.kind==='interes'?'interes':'cuota';$('pkh').style.display=p.kind==='interes'?'':'none';
   const d=payDeltas(l)[p.id]||0;if(d)$('pinfo').textContent+=` · Monto exacto sugerido: ${cop(Number(p.amount)+d)} (quita el residuo de ${cop(Math.abs(d))})`;
-  $('pa').value=fmtNum(Number(p.amount)+d);$('pd').value=p.date;$('pm').value=p.method||'Efectivo';$('pn').value=p.note||'';open_('mPay');
+  $('pa').value=fmtNum(Number(p.amount)+d);$('pd').value=p.date;{const m=p.method||'Transferencia';if(![...$('pm').options].some(o=>o.value===m))$('pm').add(new Option(m,m));$('pm').value=m}   // conserva métodos antiguos (Nequi, Manual…)
+  $('pn').value=p.note||'';open_('mPay');
 }
 function kindChange(){
   const l=loans.find(x=>x.id===$('pid').value),s=st(l),i=$('pk').value==='interes';
