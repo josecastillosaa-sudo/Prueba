@@ -268,7 +268,7 @@ const $=id=>document.getElementById(id);
 let UP='';                                            // usuario con sesión iniciada
 const SCOPED=/^cg_(loans|dirty|dels|wd|clients|pp|ir|url|token)$/,kk=k=>SCOPED.test(k)?k+'@'+UP:k,SK=k=>k+'@'+UP;
 const LS=k=>localStorage.getItem(kk(k)), SV=(k,v)=>localStorage.setItem(kk(k),v);
-const cop=n=>'$'+Math.round(n).toLocaleString('es-CO');
+const cop=n=>(Math.round(n)<0?'-$':'$')+Math.abs(Math.round(n)).toLocaleString('es-CO');
 const today=()=>new Date().toLocaleDateString('sv');
 const intPer=l=>{const x=l.principal*l.interestRate/100*(isQ(l.frequency)?.5:1),r=Math.round(x/1000)*1000;return r>0?r:Math.round(x)};   // interés del periodo, redondeado al millar (128.333 → 128.000)
 const rt=l=>+(+l.interestRate).toFixed(2);   // el interés se muestra con máximo 2 decimales
@@ -311,7 +311,7 @@ async function load(){
   try{
     status('wait','Sincronizando…');
     for(const id of dels())await api({action:'deleteLoan',id});localStorage.removeItem(kk('cg_dels'));
-    if(LS('cg_dirty')){for(const l of loans) await api({action:'saveLoan',loan:l}); await api({action:'setSetting',key:SK('wd'),value:wd}); await api({action:'setSetting',key:SK('clients'),value:clients}); localStorage.removeItem(kk('cg_dirty'))}
+    if(LS('cg_dirty')){for(const l of loans) await api({action:'saveLoan',loan:l}); await api({action:'setSetting',key:SK('wd'),value:wd}); await api({action:'setSetting',key:SK('clients'),value:clients}); await api({action:'setSetting',key:SK('cap0'),value:cap0}); localStorage.removeItem(kk('cg_dirty'))}
     const j=await api();
     loans=j.loans;
     for(const l of loans.filter(x=>!x.owner)){l.owner=UP;await api({action:'saveLoan',loan:l})}   // adopta préstamos antiguos sin dueño
@@ -319,6 +319,7 @@ async function load(){
     const sv=k=>j.settings[SK(k)]!==undefined?j.settings[SK(k)]:(isLegacy()?j.settings[k]:undefined);
     if(sv('wd')){try{wd=JSON.parse(sv('wd'));keepWd()}catch(_){}}else if(Object.keys(wd).length)pushWd();
     if(sv('clients')){try{clients=JSON.parse(sv('clients'));keepCli()}catch(_){}}else if(clients.length)pushCli();
+    if(sv('cap0')!==undefined){cap0=+sv('cap0')||0;keepCap0()}else if(cap0)pushCap0();
     ensureClients();
     status('ok','Sincronizado'); render();
   }catch(e){status('err','Sin conexión')}
@@ -860,6 +861,8 @@ function cliLoan(id){
 }
 
 /* ---------- Billetera de ganancias ---------- */
+let cap0=+(LS('cg_cap0')||0);                    // capital inicial para la casilla Capital
+const keepCap0=()=>SV('cg_cap0',String(cap0)),pushCap0=()=>push({action:'setSetting',key:SK('cap0'),value:cap0});
 let wd=JSON.parse(LS('cg_wd')||'{}');            // retiros marcados por pago: {idPago:{date}}
 const keepWd=()=>SV('cg_wd',JSON.stringify(wd));
 const pushWd=()=>push({action:'setSetting',key:SK('wd'),value:wd});
@@ -1000,7 +1003,7 @@ function perCalc(){
   const {A,B,label}=perRange(),all=per.t==='all',inR=d=>d>=A&&d<=B,rows=[];
   loans.forEach(l=>{
     const T=l.totalAmount,I=T-l.principal,g=pp(l)/100,ratio=T>0?l.principal/T:1,s=st(l);
-    const r={l,lent:all?(s.label!=='paid'?l.principal:0):(inR(l.startDate)?l.principal:0),started:inR(l.startDate)?1:0,cobCap:0,cobInt:0,pxRest:0,pxCap:0,pxInt:0,n:0};
+    const r={l,lentAll:inR(l.startDate)?l.principal:0,lent:all?(s.label!=='paid'?l.principal:0):(inR(l.startDate)?l.principal:0),started:inR(l.startDate)?1:0,cobCap:0,cobInt:0,pxRest:0,pxCap:0,pxInt:0,n:0};
     let cum=0;
     (l.payments||[]).slice().sort(byDate).forEach(p=>{
       let ii,cp;
@@ -1014,8 +1017,9 @@ function perCalc(){
   const sum=k=>rows.reduce((a,r)=>a+r[k],0),W=wal().E.filter(e=>inR(e.date));
   const V={1:sum('lent'),3:capOnly?sum('pxCap'):sum('pxRest'),5:capOnly?sum('cobCap'):sum('cobInt'),6:capOnly?sum('pxCap')+sum('cobCap'):sum('pxInt'),
     7:W.filter(e=>wd[e.id]).reduce((a,e)=>a+e.g,0),8:sum('pxG'),9:W.filter(e=>!wd[e.id]).reduce((a,e)=>a+e.g,0),10:sum('started')};
+  if(capOnly)V[5]=(all?cap0:0)+sum('cobCap')-sum('lentAll');   // Capital = inicial + cobrado − prestado
   const sfx=all?'':' · '+label;
-  const lab={1:all?'Capital en la calle':'Capital prestado',3:capOnly?'Capital por cobrar':'Por cobrar',5:capOnly?'Capital cobrado':'Interés ganado',6:capOnly?'Capital del periodo (cobrado + por cobrar)':'Interés proyectado',
+  const lab={1:all?'Capital en la calle':'Capital prestado',3:capOnly?'Capital por cobrar':'Por cobrar',5:capOnly?'Capital':'Interés ganado',6:capOnly?'Capital del periodo (cobrado + por cobrar)':'Interés proyectado',
     7:'Mi ganancia cobrada',8:'Mi ganancia por cobrar',9:'Mi ganancia pendiente por retirar 👆',10:all?'Préstamos realizados':'Préstamos del periodo'};
   const items={
     1:rows.filter(r=>r.lent>0.5).map(r=>({name:r.l.clientName,v:r.lent,sub:`Prestado el ${r.l.startDate} · total a pagar ${cop(r.l.totalAmount)}`})),
@@ -1024,7 +1028,7 @@ function perCalc(){
     6:rows.filter(r=>(capOnly?r.pxCap+r.cobCap:r.pxInt)>0.5).map(r=>({name:r.l.clientName,v:capOnly?r.pxCap+r.cobCap:r.pxInt,sub:capOnly?`Cobrado ${cop(r.cobCap)} + por cobrar ${cop(r.pxCap)}`:'Interés de las cuotas sin pagar con fecha en el periodo'})),
     8:rows.filter(r=>r.pxG>0.5).map(r=>({name:r.l.clientName,v:r.pxG,sub:`${pp(r.l)}% del interés por cobrar (${cop(r.pxInt)})`})),
     10:rows.filter(r=>r.started).map(r=>({name:r.l.clientName,v:r.l.principal,sub:`Prestado el ${r.l.startDate}`}))};
-  return{V,lab,items,label,all,sfx};
+  return{V,lab,items,label,all,sfx,rows};
 }
 function perApply(){
   perUI();
@@ -1037,7 +1041,21 @@ function perApply(){
     if(on&&C.V[k]!=null)$('k'+k).textContent=k==='10'?C.V[k]:cop(C.V[k]);
   });
 }
+function kpiCap(){                   // detalle de la casilla "Capital": inicial + cobrado − prestado
+  const C=perCalc(),R=C.rows,cob=R.filter(r=>r.cobCap>0.5),len=R.filter(r=>r.lentAll>0.5);
+  const ini=C.all?cap0:0,sc=cob.reduce((a,r)=>a+r.cobCap,0),sl=len.reduce((a,r)=>a+r.lentAll,0),tot=ini+sc-sl;
+  $('wdt').textContent='Capital'+(C.all?'':' · '+C.label);
+  $('wds').innerHTML=`${C.all?'Todo el tiempo.':C.label+'.'} Capital = capital inicial + capital cobrado − préstamos entregados.<br>Total <b>${cop(tot)}</b>`;
+  const sec=(t,v,sign,arr,fn)=>`<div class="sp" style="margin:12px 0 6px;padding:6px 10px;background:${sign>0?'#dcfce7':'#fee2e2'};border-radius:8px"><b>${t}</b><b>${sign>0?'+':'−'}${cop(v)}</b></div>`+(arr.length?arr.map(fn).join(''):'<p class="sm">Nada en este periodo.</p>');
+  const card=(n,v,sub)=>`<div class="card" style="margin-bottom:6px"><div class="sp"><b>${esc(n)}</b><b>${cop(v)}</b></div><div class="sm">${esc(sub)}</div></div>`;
+  $('wdl').innerHTML=(C.all?`<div class="card" style="margin-bottom:6px"><label style="margin-top:0">Capital inicial (lo que tenías antes de prestar)</label><div class="row"><input id="cap0i" type="text" inputmode="numeric" value="${cap0?fmtNum(cap0):''}" placeholder="0" oninput="fmtMoney(this)"><button onclick="capSave()">Guardar</button></div></div>`:'')
+    +sec('Capital cobrado (pagos)',sc,1,cob.sort((a,b)=>b.cobCap-a.cobCap),r=>card(r.l.clientName,r.cobCap,'Parte de capital de los pagos recibidos'))
+    +sec('Préstamos entregados',sl,-1,len.sort((a,b)=>b.lentAll-a.lentAll),r=>card(r.l.clientName,r.lentAll,'Prestado el '+r.l.startDate));
+  open_('mWd');
+}
+function capSave(){cap0=num($('cap0i').value);keepCap0();pushCap0();render();kpiCap();toast('Capital inicial guardado')}
 function kpiP(n){
+  if(n===5&&capOnly)return kpiCap();
   const C=perCalc(),rows=C.items[n]||[],tot=rows.reduce((a,r)=>a+r.v,0);
   $('wdt').textContent=C.lab[n]+(C.all?'':' · '+C.label);
   $('wds').innerHTML=`${capOnly?'Solo capital. ':''}${C.all?'Todo el tiempo.':C.label+'.'}<br>${rows.length} préstamo${rows.length===1?'':'s'} · Total <b>${cop(tot)}</b>`;
@@ -1218,7 +1236,7 @@ async function authGo(){
     if(!okMail(em))return err('El correo no es válido.');
     const first=!users.length,salt=rndHex(16);
     users.push({id:uid(),u,name,salt,hash:await hashPw(p,salt),email:em,...(first?{legacy:true}:{})});saveUsers();
-    if(first)['cg_loans','cg_dirty','cg_dels','cg_wd','cg_clients','cg_pp','cg_ir','cg_url','cg_token'].forEach(k=>{   // datos de antes del login pasan al primer usuario
+    if(first)['cg_loans','cg_dirty','cg_dels','cg_wd','cg_clients','cg_cap0','cg_pp','cg_ir','cg_url','cg_token'].forEach(k=>{   // datos de antes del login pasan al primer usuario
       const v=localStorage.getItem(k);if(v!==null){localStorage.setItem(k+'@'+u,v);localStorage.removeItem(k)}
     });
     return finishLogin(u);
@@ -1264,7 +1282,7 @@ function boot(u){
   UP=u;
   if(isLegacy())['cg_url','cg_token'].forEach(k=>{const v=localStorage.getItem(k);if(v!==null&&localStorage.getItem(k+'@'+UP)===null)localStorage.setItem(k+'@'+UP,v)});
   cfg.url=LS('cg_url')||'';cfg.token=LS('cg_token')||'';           // cada usuario tiene su propia conexión
-  loans=JSON.parse(LS('cg_loans')||'[]');wd=JSON.parse(LS('cg_wd')||'{}');clients=JSON.parse(LS('cg_clients')||'[]');filter='all';
+  loans=JSON.parse(LS('cg_loans')||'[]');wd=JSON.parse(LS('cg_wd')||'{}');clients=JSON.parse(LS('cg_clients')||'[]');cap0=+(LS('cg_cap0')||0);filter='all';
   $('bpf').textContent='👤 '+me().name.split(' ')[0];
   document.body.classList.remove('locked');close_('lock');
   ensureClients();render();load();syncContact();
