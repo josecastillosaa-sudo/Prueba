@@ -582,7 +582,6 @@ function abCard(l,c){
   if(c.k==='ok')return '';
   return `<div class="card" style="border:2px solid #2563eb;margin-bottom:10px"><b>💵 Registrar abono a esta cuota</b><div class="sm">Falta ${cop(c.rest)}. Si es más, esta cuota queda pagada y el resto va a las cuotas que elijas; si es menos, lo que falta pasa a una cuota nueva al final.</div>
     <label>Monto del abono</label><input id="abm" inputmode="numeric" value="${fmtNum(c.rest)}" oninput="fmtMoney(this);abPrev()">
-    <label>Método</label><select id="abme"><option>Efectivo</option><option selected>Transferencia</option></select>
     <div id="abprev" class="sm" style="margin-top:8px"></div>
     <button id="abgo" style="width:100%;margin-top:8px" onclick="abSave()">Guardar abono</button></div>`;
 }
@@ -619,7 +618,7 @@ function abPrev(){
 function abSave(){
   const l=loans.find(x=>x.id===AB.id);if(!l)return;const a=num($('abm').value),P=abPlan(l,AB.n,a);
   if(P.err)return toast(P.err);if(P.left>0.5)return toast('Asigna todo el sobrante a cuotas');
-  (l.payments=l.payments||[]).push({id:uid(),amount:a,date:today(),method:$('abme').value,note:'Abono a la cuota '+AB.n,kind:'cuota',pin:P.pin});
+  (l.payments=l.payments||[]).push({id:uid(),amount:a,date:today(),method:'Transferencia',note:'Abono a la cuota '+AB.n,kind:'cuota',pin:P.pin});
   keep();render();close_('mOv');hist(l.id);toast('Abono registrado');push('saveLoan',l);
 }
 function markCore(l,n,v){            // aplica Pagada / Pago de interés / Pendiente a la cuota n; devuelve {msg,amt}
