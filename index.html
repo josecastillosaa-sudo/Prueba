@@ -311,7 +311,7 @@ async function load(){
   try{
     status('wait','Sincronizando…');
     for(const id of dels())await api({action:'deleteLoan',id});localStorage.removeItem(kk('cg_dels'));
-    if(LS('cg_dirty')){for(const l of loans) await api({action:'saveLoan',loan:l}); await api({action:'setSetting',key:SK('wd'),value:wd}); await api({action:'setSetting',key:SK('clients'),value:clients}); await api({action:'setSetting',key:SK('cap0'),value:cap0}); localStorage.removeItem(kk('cg_dirty'))}
+    if(LS('cg_dirty')){for(const l of loans) await api({action:'saveLoan',loan:l}); await api({action:'setSetting',key:SK('wd'),value:wd}); await api({action:'setSetting',key:SK('clients'),value:clients}); await api({action:'setSetting',key:SK('cap0'),value:cap0}); await api({action:'setSetting',key:SK('caps'),value:caps}); localStorage.removeItem(kk('cg_dirty'))}
     const j=await api();
     loans=j.loans;
     for(const l of loans.filter(x=>!x.owner)){l.owner=UP;await api({action:'saveLoan',loan:l})}   // adopta préstamos antiguos sin dueño
@@ -320,6 +320,7 @@ async function load(){
     if(sv('wd')){try{wd=JSON.parse(sv('wd'));keepWd()}catch(_){}}else if(Object.keys(wd).length)pushWd();
     if(sv('clients')){try{clients=JSON.parse(sv('clients'));keepCli()}catch(_){}}else if(clients.length)pushCli();
     if(sv('cap0')!==undefined){cap0=+sv('cap0')||0;keepCap0()}else if(cap0)pushCap0();
+    if(sv('caps')!==undefined){try{const v=sv('caps');caps=typeof v==='string'?JSON.parse(v):v;if(!Array.isArray(caps))caps=[];keepCaps()}catch(_){}}else if(caps.length)pushCaps();
     ensureClients();
     status('ok','Sincronizado'); render();
   }catch(e){status('err','Sin conexión')}
@@ -863,6 +864,8 @@ function cliLoan(id){
 /* ---------- Billetera de ganancias ---------- */
 let cap0=+(LS('cg_cap0')||0);                    // capital inicial para la casilla Capital
 const keepCap0=()=>SV('cg_cap0',String(cap0)),pushCap0=()=>push({action:'setSetting',key:SK('cap0'),value:cap0});
+let caps=JSON.parse(LS('cg_caps')||'[]');         // ingresos de capital: [{id,amount,date,note}]
+const keepCaps=()=>SV('cg_caps',JSON.stringify(caps)),pushCaps=()=>push({action:'setSetting',key:SK('caps'),value:caps});
 let wd=JSON.parse(LS('cg_wd')||'{}');            // retiros marcados por pago: {idPago:{date}}
 const keepWd=()=>SV('cg_wd',JSON.stringify(wd));
 const pushWd=()=>push({action:'setSetting',key:SK('wd'),value:wd});
@@ -1017,7 +1020,8 @@ function perCalc(){
   const sum=k=>rows.reduce((a,r)=>a+r[k],0),W=wal().E.filter(e=>inR(e.date));
   const V={1:sum('lent'),3:capOnly?sum('pxCap'):sum('pxRest'),5:capOnly?sum('cobCap'):sum('cobInt'),6:capOnly?sum('pxCap')+sum('cobCap'):sum('pxInt'),
     7:W.filter(e=>wd[e.id]).reduce((a,e)=>a+e.g,0),8:sum('pxG'),9:W.filter(e=>!wd[e.id]).reduce((a,e)=>a+e.g,0),10:sum('started')};
-  if(capOnly)V[5]=(all?cap0:0)+sum('cobCap')-sum('lentAll');   // Capital = inicial + cobrado − prestado
+  ensureCaps();const apList=caps.filter(x=>inR(x.date));
+  if(capOnly)V[5]=apList.reduce((a,x)=>a+Number(x.amount),0)+sum('cobCap')-sum('lentAll');   // Capital = ingresado + cobrado − prestado
   const sfx=all?'':' · '+label;
   const lab={1:all?'Capital en la calle':'Capital prestado',3:capOnly?'Capital por cobrar':'Por cobrar',5:capOnly?'Capital':'Interés ganado',6:capOnly?'Capital del periodo (cobrado + por cobrar)':'Interés proyectado',
     7:'Mi ganancia cobrada',8:'Mi ganancia por cobrar',9:'Mi ganancia pendiente por retirar 👆',10:all?'Préstamos realizados':'Préstamos del periodo'};
@@ -1028,7 +1032,7 @@ function perCalc(){
     6:rows.filter(r=>(capOnly?r.pxCap+r.cobCap:r.pxInt)>0.5).map(r=>({name:r.l.clientName,v:capOnly?r.pxCap+r.cobCap:r.pxInt,sub:capOnly?`Cobrado ${cop(r.cobCap)} + por cobrar ${cop(r.pxCap)}`:'Interés de las cuotas sin pagar con fecha en el periodo'})),
     8:rows.filter(r=>r.pxG>0.5).map(r=>({name:r.l.clientName,v:r.pxG,sub:`${pp(r.l)}% del interés por cobrar (${cop(r.pxInt)})`})),
     10:rows.filter(r=>r.started).map(r=>({name:r.l.clientName,v:r.l.principal,sub:`Prestado el ${r.l.startDate}`}))};
-  return{V,lab,items,label,all,sfx,rows};
+  return{V,lab,items,label,all,sfx,rows,apList};
 }
 function perApply(){
   perUI();
@@ -1041,19 +1045,32 @@ function perApply(){
     if(on&&C.V[k]!=null)$('k'+k).textContent=k==='10'?C.V[k]:cop(C.V[k]);
   });
 }
-function kpiCap(){                   // detalle de la casilla "Capital": inicial + cobrado − prestado
-  const C=perCalc(),R=C.rows,cob=R.filter(r=>r.cobCap>0.5),len=R.filter(r=>r.lentAll>0.5);
-  const ini=C.all?cap0:0,sc=cob.reduce((a,r)=>a+r.cobCap,0),sl=len.reduce((a,r)=>a+r.lentAll,0),tot=ini+sc-sl;
+function ensureCaps(){               // el antiguo "capital inicial" pasa a ser el primer aporte
+  if(cap0>0){caps.push({id:uid(),amount:cap0,date:today(),note:'Capital inicial'});cap0=0;keepCap0();keepCaps();pushCaps();pushCap0()}
+}
+function kpiCap(){                   // detalle de la casilla "Capital": aportes + cobrado − prestado
+  ensureCaps();
+  const C=perCalc(),R=C.rows,cob=R.filter(r=>r.cobCap>0.5),len=R.filter(r=>r.lentAll>0.5),ap=C.apList;
+  const si=ap.reduce((a,x)=>a+Number(x.amount),0),sc=cob.reduce((a,r)=>a+r.cobCap,0),sl=len.reduce((a,r)=>a+r.lentAll,0),tot=si+sc-sl;
   $('wdt').textContent='Capital'+(C.all?'':' · '+C.label);
-  $('wds').innerHTML=`${C.all?'Todo el tiempo.':C.label+'.'} Capital = capital inicial + capital cobrado − préstamos entregados.<br>Total <b>${cop(tot)}</b>`;
-  const sec=(t,v,sign,arr,fn)=>`<div class="sp" style="margin:12px 0 6px;padding:6px 10px;background:${sign>0?'#dcfce7':'#fee2e2'};border-radius:8px"><b>${t}</b><b>${sign>0?'+':'−'}${cop(v)}</b></div>`+(arr.length?arr.map(fn).join(''):'<p class="sm">Nada en este periodo.</p>');
+  $('wds').innerHTML=`${C.all?'Todo el tiempo.':C.label+'.'} Capital = capital ingresado + capital cobrado − préstamos entregados.<br>Total <b>${cop(tot)}</b>`;
+  const sec=(t,v,sign,body)=>`<div class="sp" style="margin:12px 0 6px;padding:6px 10px;background:${sign>0?'#dcfce7':'#fee2e2'};border-radius:8px"><b>${t}</b><b>${sign>0?'+':'−'}${cop(v)}</b></div>`+(body||'<p class="sm">Nada en este periodo.</p>');
   const card=(n,v,sub)=>`<div class="card" style="margin-bottom:6px"><div class="sp"><b>${esc(n)}</b><b>${cop(v)}</b></div><div class="sm">${esc(sub)}</div></div>`;
-  $('wdl').innerHTML=(C.all?`<div class="card" style="margin-bottom:6px"><label style="margin-top:0">Capital inicial (lo que tenías antes de prestar)</label><div class="row"><input id="cap0i" type="text" inputmode="numeric" value="${cap0?fmtNum(cap0):''}" placeholder="0" oninput="fmtMoney(this)"><button onclick="capSave()">Guardar</button></div></div>`:'')
-    +sec('Capital cobrado (pagos)',sc,1,cob.sort((a,b)=>b.cobCap-a.cobCap),r=>card(r.l.clientName,r.cobCap,'Parte de capital de los pagos recibidos'))
-    +sec('Préstamos entregados',sl,-1,len.sort((a,b)=>b.lentAll-a.lentAll),r=>card(r.l.clientName,r.lentAll,'Prestado el '+r.l.startDate));
+  const form=`<div class="card" style="margin-bottom:6px"><label style="margin-top:0">➕ Ingresar capital (lo que pones para prestar)</label>
+    <div class="row"><div><input id="capa" type="text" inputmode="numeric" placeholder="Monto" oninput="fmtMoney(this)"></div><div><input id="capd" type="date" value="${today()}"></div></div>
+    <input id="capn" placeholder="Nota (opcional): para qué préstamo, de dónde viene…" style="margin-top:6px"><button style="width:100%;margin-top:6px" onclick="capAdd()">Guardar ingreso</button></div>`;
+  const apH=ap.slice().sort((a,b)=>a.date<b.date?1:-1).map(x=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(x.amount)}</b><div class="sm">${x.date}${x.note?' · '+esc(x.note):''}</div></div><button class="l" onclick="capDel('${x.id}')">🗑</button></div>`).join('');
+  $('wdl').innerHTML=form+sec('Capital ingresado',si,1,apH)
+    +sec('Capital cobrado (pagos)',sc,1,cob.sort((a,b)=>b.cobCap-a.cobCap).map(r=>card(r.l.clientName,r.cobCap,'Parte de capital de los pagos recibidos')).join(''))
+    +sec('Préstamos entregados',sl,-1,len.sort((a,b)=>b.lentAll-a.lentAll).map(r=>card(r.l.clientName,r.lentAll,'Prestado el '+r.l.startDate)).join(''));
   open_('mWd');
 }
-function capSave(){cap0=num($('cap0i').value);keepCap0();pushCap0();render();kpiCap();toast('Capital inicial guardado')}
+function capAdd(){
+  const a=num($('capa').value);if(a<=0){toast('Escribe el monto');return}
+  caps.push({id:uid(),amount:a,date:$('capd').value||today(),note:$('capn').value.trim()});
+  keepCaps();pushCaps();render();kpiCap();toast('Capital ingresado: '+cop(a));
+}
+function capDel(id){ask('¿Eliminar este ingreso de capital?','La casilla Capital bajará por ese monto.',()=>{caps=caps.filter(x=>x.id!==id);keepCaps();pushCaps();render();kpiCap()})}
 function kpiP(n){
   if(n===5&&capOnly)return kpiCap();
   const C=perCalc(),rows=C.items[n]||[],tot=rows.reduce((a,r)=>a+r.v,0);
@@ -1236,7 +1253,7 @@ async function authGo(){
     if(!okMail(em))return err('El correo no es válido.');
     const first=!users.length,salt=rndHex(16);
     users.push({id:uid(),u,name,salt,hash:await hashPw(p,salt),email:em,...(first?{legacy:true}:{})});saveUsers();
-    if(first)['cg_loans','cg_dirty','cg_dels','cg_wd','cg_clients','cg_cap0','cg_pp','cg_ir','cg_url','cg_token'].forEach(k=>{   // datos de antes del login pasan al primer usuario
+    if(first)['cg_loans','cg_dirty','cg_dels','cg_wd','cg_clients','cg_cap0','cg_caps','cg_pp','cg_ir','cg_url','cg_token'].forEach(k=>{   // datos de antes del login pasan al primer usuario
       const v=localStorage.getItem(k);if(v!==null){localStorage.setItem(k+'@'+u,v);localStorage.removeItem(k)}
     });
     return finishLogin(u);
@@ -1282,7 +1299,7 @@ function boot(u){
   UP=u;
   if(isLegacy())['cg_url','cg_token'].forEach(k=>{const v=localStorage.getItem(k);if(v!==null&&localStorage.getItem(k+'@'+UP)===null)localStorage.setItem(k+'@'+UP,v)});
   cfg.url=LS('cg_url')||'';cfg.token=LS('cg_token')||'';           // cada usuario tiene su propia conexión
-  loans=JSON.parse(LS('cg_loans')||'[]');wd=JSON.parse(LS('cg_wd')||'{}');clients=JSON.parse(LS('cg_clients')||'[]');cap0=+(LS('cg_cap0')||0);filter='all';
+  loans=JSON.parse(LS('cg_loans')||'[]');wd=JSON.parse(LS('cg_wd')||'{}');clients=JSON.parse(LS('cg_clients')||'[]');cap0=+(LS('cg_cap0')||0);caps=JSON.parse(LS('cg_caps')||'[]');filter='all';
   $('bpf').textContent='👤 '+me().name.split(' ')[0];
   document.body.classList.remove('locked');close_('lock');
   ensureClients();render();load();syncContact();
