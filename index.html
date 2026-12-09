@@ -575,12 +575,12 @@ async function setOv(id,n,v){
       if(c.k==='ok'&&!c.int)msg='La cuota ya está pagada';
       else{l.payments=pls;const as=manPays(l,n),amt=as.reduce((a,x)=>a+x,0);
         if(!amt)msg='La cuota ya está cubierta';
-        else{as.forEach(a=>l.payments.push({id:uid(),amount:a,date:today(),method:'Manual',note:'Cuota '+n+' marcada como pagada',kind:'cuota',man:n}));msg='Cuota '+n+' pagada: abono de '+cop(amt)}}
+        else{as.forEach(a=>l.payments.push({id:uid(),amount:a,date:today(),method:'Transferencia',note:'Cuota '+n+' marcada como pagada',kind:'cuota',man:n}));msg='Cuota '+n+' pagada: abono de '+cop(amt)}}
     }else{
       if(c.int)msg='La cuota ya tiene el interés pagado';
       else if(c.k==='ok'&&!plan.any)msg='La cuota ya está pagada con abonos';
       else{l.payments=pls;const a=intPer(l);
-        l.payments.push({id:uid(),amount:a,date:today(),method:'Manual',note:'Cuota '+n+': pago de interés',kind:'interes',man:n});msg='Cuota '+n+': interés de '+cop(a)+' registrado, se suma una cuota al final'}
+        l.payments.push({id:uid(),amount:a,date:today(),method:'Transferencia',note:'Cuota '+n+': pago de interés',kind:'interes',man:n});msg='Cuota '+n+': interés de '+cop(a)+' registrado, se suma una cuota al final'}
     }
     close_('mOv');keep();render();hist(id);toast(msg);
     await push({action:'saveLoan',loan:l});
@@ -601,7 +601,7 @@ function editPay(lid,pid){            // corregir el monto, fecha o nota de un a
   $('pid').value=lid;$('pedit').value=pid;$('pt').textContent='Editar abono';$('pinfo').textContent=`${l.clientName} · Saldo ${cop(st(l).rem)}`;
   $('pk').value=p.kind==='interes'?'interes':'cuota';$('pkh').style.display=p.kind==='interes'?'':'none';
   const d=payDeltas(l)[p.id]||0;if(d)$('pinfo').textContent+=` · Monto exacto sugerido: ${cop(Number(p.amount)+d)} (quita el residuo de ${cop(Math.abs(d))})`;
-  $('pa').value=fmtNum(Number(p.amount)+d);$('pd').value=p.date;{const m=p.method||'Transferencia';if(![...$('pm').options].some(o=>o.value===m))$('pm').add(new Option(m,m));$('pm').value=m}   // conserva métodos antiguos (Nequi, Manual…)
+  $('pa').value=fmtNum(Number(p.amount)+d);$('pd').value=p.date;$('pm').value=p.method==='Efectivo'?'Efectivo':'Transferencia';   // solo Efectivo o Transferencia; lo demás (Nequi, Manual…) queda en Transferencia
   $('pn').value=p.note||'';open_('mPay');
 }
 function kindChange(){
