@@ -940,18 +940,18 @@ function cutDates(n){                // próximas n fechas de cobro (hoy cuenta 
   return out;
 }
 function nextDue(){                  // cuotas pendientes agrupadas por la próxima fecha de cobro (sin contar las vencidas)
-  const t0=today(),cuts=cutDates(3),items=[];
+  const t0=today(),cuts=cutDates(6),items=[];   // 6 fechas de cobro: 10, 15, 20, 25, 30 y 05 del mes siguiente
   loans.forEach(l=>{
     if(st(l).label==='paid')return;
     const ratio=l.totalAmount>0?l.principal/l.totalAmount:1;
     sched(l).forEach(c=>{
-      if(c.k==='ok'||c.date<t0||c.date>cuts[2])return;
+      if(c.k==='ok'||c.date<t0||c.date>cuts[cuts.length-1])return;
       const w=cuts.findIndex(x=>c.date<=x);
       items.push({l,c,w,amt:c.rest,cap:c.rest*ratio,int:c.rest*(1-ratio)});
     });
   });
   const sum=(k,w)=>items.filter(x=>w==null||x.w===w).reduce((a,x)=>a+x[k],0);
-  return{t0,t1:cuts[0],cuts,items,first:items.filter(x=>x.w===0),total:sum('amt',0),cap:sum('cap',0),int:sum('int',0),wt:[0,1,2].map(w=>sum('amt',w))};
+  return{t0,t1:cuts[0],cuts,items,first:items.filter(x=>x.w===0),total:sum('amt',0),cap:sum('cap',0),int:sum('int',0),wt:cuts.map((_,w)=>sum('amt',w))};
 }
 function kpiNext(){
   const nx=nextDue();
