@@ -927,6 +927,7 @@ function cliStats(c){
   return{n:L.length,act,lent};
 }
 function openCli(){$('clq').value='';cliRender();open_('mCli')}
+const CV=new Set();function cliVer(id){CV.has(id)?CV.delete(id):CV.add(id);cliRender()}   // clientes con los datos desplegados
 function cliRender(){
   const q=nk($('clq').value),list=clients.filter(c=>!q||nk(c.name+' '+c.phone+' '+(c.cedula||'')).includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
   $('cln').textContent=`${clients.length} cliente${clients.length===1?'':'s'} · ${loans.length} préstamo${loans.length===1?'':'s'} realizado${loans.length===1?'':'s'} en total`;
@@ -934,13 +935,13 @@ function cliRender(){
     const t=cliStats(c),r=c.ref||{},hasRef=r.nombre||r.parentesco||r.cedula||r.direccion||r.celular;
     const row=(k,v)=>v?`<div><span style="color:var(--m)">${k}:</span> ${esc(v)}</div>`:'';
     return `<div class="card" style="margin-bottom:8px">
-    <div class="sp"><b>${esc(c.name)}</b><span class="pill active">${t.n} préstamo${t.n===1?'':'s'}</span></div>
-    <div class="sm">${esc(c.phone)||'Sin teléfono'}${c.notes?' · 📝 '+esc(c.notes):''}</div>
+    <div class="sp"><b>${esc(c.name)}</b></div>
+    ${CV.has(c.id)?`<div class="sm" style="margin-top:4px">${esc(c.phone)||'Sin teléfono'}${c.notes?' · 📝 '+esc(c.notes):''}</div>
     <div class="sm" style="margin-top:4px">${row('Cédula',c.cedula)}${row('Dirección',c.direccion)}${row('Cuenta',c.cuenta)}</div>
-    ${hasRef?`<details class="sm" style="margin-top:4px"><summary>👪 Referencia familiar${r.nombre?': '+esc(r.nombre):''}</summary>
-      ${row('Nombre',r.nombre)}${row('Parentesco',r.parentesco)}${row('Cédula',r.cedula)}${row('Dirección',r.direccion)}${row('Teléfono',r.celular)}</details>`:''}
-    <div class="sm" style="margin-top:4px">Activos ${t.act} · Prestado ${cop(t.lent)}</div>
-    <div class="row" style="margin-top:8px"><button style="padding:7px" onclick="cliLoan('${c.id}')">Nuevo préstamo</button><button class="s" style="padding:7px" onclick="cliEdit('${c.id}')">Editar</button></div></div>`}).join('')
+    ${hasRef?`<div class="sm" style="margin-top:4px"><b>👪 Referencia familiar</b>
+      ${row('Nombre',r.nombre)}${row('Parentesco',r.parentesco)}${row('Cédula',r.cedula)}${row('Dirección',r.direccion)}${row('Teléfono',r.celular)}</div>`:''}
+    <div class="sm" style="margin-top:4px">${t.n} préstamo${t.n===1?'':'s'} · Activos ${t.act} · Prestado ${cop(t.lent)}</div>`:''}
+    <div class="row" style="margin-top:8px"><button style="padding:7px" onclick="cliLoan('${c.id}')">Nuevo préstamo</button><button class="l" style="padding:7px" onclick="cliVer('${c.id}')">${CV.has(c.id)?'Ocultar':'Ver'}</button><button class="s" style="padding:7px" onclick="cliEdit('${c.id}')">Editar</button></div></div>`}).join('')
     :'<p class="sm">No hay clientes para mostrar.</p>';
 }
 function cliEdit(id){
