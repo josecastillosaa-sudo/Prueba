@@ -169,8 +169,11 @@ body.locked>header,body.locked>main{visibility:hidden}
 <div class="modal" id="mMsg"><div class="box">
   <h3 style="margin:0">💬 Mensaje por WhatsApp</h3>
   <p class="sm" id="msgd" style="margin:4px 0 8px"></p>
-  <label>Mensaje (puedes editarlo; se guarda para la próxima vez)</label>
+  <label>Elige el mensaje (toca ＋ para agregar otro)</label>
+  <div id="msgtabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
+  <input id="msgnm" placeholder="Nombre del mensaje (ej. Nequi, Bancolombia)" oninput="msgSave()" style="margin-bottom:6px">
   <textarea id="msgt" rows="9" oninput="msgSave()" style="font-size:15px"></textarea>
+  <button class="l" id="msgdel" style="width:100%;margin-top:6px;color:#dc2626" onclick="msgDel()">🗑 Eliminar este mensaje</button>
   <p class="sm" style="margin:4px 0">Opcional: escribe <b>{nombre}</b>, <b>{cuota}</b> o <b>{valor}</b> y se cambian por los datos de cada cliente.</p>
   <button style="width:100%;background:#16a34a" id="msgn" onclick="msgNext()">Enviar al siguiente</button>
   <div id="msgl" style="margin-top:10px"></div>
@@ -775,15 +778,32 @@ function cal(){
 /* ---------- Mensaje por WhatsApp a los clientes de una fecha ---------- */
 const MSG0='¡Buenas tardes!\n📌*Nuevo* número de cuenta \n\n*41258625721* \nAhorros \nBancolombia \n\n*Cristian David Vanegas chica  * \n\n❗Por favor enviarnos el comprobante de pago legible  , no se aceptan capturas de mensajes ❗';
 let msgL=[];
-const msgSave=()=>{try{SV('cg_msg',$('msgt').value)}catch(e){}};
-function msgReset(){$('msgt').value=MSG0;msgSave()}
+/* varios mensajes: [{id,name,text}] guardados por usuario; el elegido queda marcado */
+let MS=[],MSI='';
+function msgLoad(){
+  try{MS=JSON.parse(LS('cg_msgs')||'[]')}catch(e){MS=[]}
+  if(!MS.length){let t=null;try{t=LS('cg_msg')}catch(e){}MS=[{id:uid(),name:'Mensaje 1',text:t||MSG0}]}   // pasa el mensaje único anterior a la lista
+  let sel=null;try{sel=LS('cg_msgi')}catch(e){}
+  MSI=MS.some(m=>m.id===sel)?sel:MS[0].id;
+}
+function msgPersist(){try{SV('cg_msgs',JSON.stringify(MS));SV('cg_msgi',MSI)}catch(e){}}
+const msgCur=()=>MS.find(m=>m.id===MSI)||MS[0];
+function msgSave(){const m=msgCur();if(!m)return;m.text=$('msgt').value;m.name=$('msgnm').value.trim()||m.name;msgPersist();msgTabs(true)}
+function msgTabs(keepFocus){
+  $('msgtabs').innerHTML=MS.map(m=>`<button style="width:auto;padding:8px 12px;${m.id===MSI?'':'background:#e2e8f0;color:#0f172a'}" onclick="msgPick('${m.id}')">${esc(m.name)}</button>`).join('')+`<button style="width:auto;padding:8px 14px;background:#16a34a" onclick="msgAdd()">＋</button>`;
+  $('msgdel').disabled=MS.length<2;$('msgdel').style.opacity=MS.length<2?.4:1;
+}
+function msgShow(){const m=msgCur();$('msgt').value=m.text;$('msgnm').value=m.name;msgTabs()}
+function msgPick(id){MSI=id;msgPersist();msgShow()}
+function msgAdd(){const m={id:uid(),name:'Mensaje '+(MS.length+1),text:msgCur().text};MS.push(m);MSI=m.id;msgPersist();msgShow();$('msgnm').focus();$('msgnm').select()}   // copia el actual para solo cambiar el banco o la cuenta
+function msgDel(){if(MS.length<2)return toast('Debe quedar al menos un mensaje');const m=msgCur();
+  ask('Eliminar mensaje','¿Eliminar «'+m.name+'»?',()=>{MS=MS.filter(x=>x.id!==m.id);MSI=MS[0].id;msgPersist();msgShow();toast('Mensaje eliminado')},'Eliminar','d')}
 function calMsg(){
   const seen={};msgL=[];
   loans.forEach(l=>sched(l).forEach(c=>{if(c.date===csel&&c.k!=='ok'){const k=nk(l.clientName);if(!seen[k]){seen[k]=1;msgL.push({l,c,sent:false})}}}));
   if(!msgL.length){toast('No hay cuotas pendientes ese día');return}
   msgL.sort((a,b)=>a.l.clientName.localeCompare(b.l.clientName));
-  let t=null;try{t=LS('cg_msg')}catch(e){}
-  $('msgt').value=t||MSG0;
+  msgLoad();msgShow();
   $('msgd').textContent='Cuotas del '+csel+' · '+msgL.length+' cliente'+(msgL.length===1?'':'s')+'. WhatsApp abre un chat a la vez: toca "Enviar al siguiente" o el botón de cada cliente.';
   msgRender();open_('mMsg');
 }
