@@ -174,8 +174,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <input id="msgnm" placeholder="Nombre del mensaje (ej. Nequi, Bancolombia)" oninput="msgSave()" style="margin-bottom:6px">
   <textarea id="msgt" rows="9" oninput="msgSave()" style="font-size:15px"></textarea>
   <div style="display:flex;gap:8px;margin-top:6px"><button class="l" id="msged" style="flex:1" onclick="msgEdit()">✏️ Editar</button><button class="l" id="msgdel" style="flex:1;color:#dc2626" onclick="msgDel()">🗑 Eliminar</button></div>
-  <p class="sm" style="margin:4px 0">Opcional: escribe <b>{nombre}</b>, <b>{cuota}</b> o <b>{valor}</b> y se cambian por los datos de cada cliente.</p>
-  <button style="width:100%;background:#16a34a" id="msgn" onclick="msgNext()">Enviar al siguiente</button>
+  <button style="width:100%;background:#16a34a" id="msgn" onclick="msgNext()">Enviar mensaje a:</button>
   <div id="msgl" style="margin-top:10px"></div>
   <button class="l" style="width:100%;margin-top:10px" onclick="close_('mMsg')">Cerrar</button>
 </div></div>
@@ -814,7 +813,7 @@ function msgRender(){
   $('msgl').innerHTML=msgL.map((x,i)=>`<div class="card sp" style="margin-bottom:6px"><div><b>${esc(x.l.clientName)}</b><div class="sm">${x.l.clientPhone?esc(x.l.clientPhone):'Sin teléfono'} · Cuota ${x.c.n}/${tot(x.l)} · ${cop(x.c.rest)}</div></div>
     ${x.l.clientPhone?`<a href="#" onclick="return msgGo(${i},event)" target="_blank" rel="noopener" style="display:inline-block;text-align:center;text-decoration:none;font-weight:700;padding:10px 12px;border-radius:10px;color:#fff;background:${x.sent?'#94a3b8':'#16a34a'}">${x.sent?'✓ Enviado':'Enviar'}</a>`:''}</div>`).join('');
   const nx=msgL.findIndex(x=>!x.sent&&x.l.clientPhone);
-  $('msgn').textContent=nx<0?'✓ Todos enviados':'Enviar al siguiente: '+msgL[nx].l.clientName;
+  $('msgn').textContent=nx<0?'✓ Todos enviados':'Enviar mensaje a:';
   $('msgn').disabled=nx<0;
 }
 function msgGo(i,ev){                // toque real sobre el enlace: entra directo al chat de WhatsApp con el mensaje
