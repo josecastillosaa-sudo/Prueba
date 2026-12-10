@@ -933,14 +933,12 @@ function cliRender(){
   $('cln').textContent=`${clients.length} cliente${clients.length===1?'':'s'} · ${loans.length} préstamo${loans.length===1?'':'s'} realizado${loans.length===1?'':'s'} en total`;
   $('cll').innerHTML=list.length?list.map(c=>{
     const t=cliStats(c),r=c.ref||{},hasRef=r.nombre||r.parentesco||r.cedula||r.direccion||r.celular;
-    const row=(k,v)=>v?`<div><span style="color:var(--m)">${k}:</span> ${esc(v)}</div>`:'';
+    const rw=(k,v)=>v?`<div style="display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:16px"><span style="color:var(--m);flex:none">${k}</span><b style="text-align:right;word-break:break-word">${esc(v)}</b></div>`:'';
     return `<div class="card" style="margin-bottom:8px">
     <div class="sp"><b>${esc(c.name)}</b></div>
-    ${CV.has(c.id)?`<div class="sm" style="margin-top:4px">${esc(c.phone)||'Sin teléfono'}${c.notes?' · 📝 '+esc(c.notes):''}</div>
-    <div class="sm" style="margin-top:4px">${row('Cédula',c.cedula)}${row('Dirección',c.direccion)}${row('Cuenta',c.cuenta)}</div>
-    ${hasRef?`<div class="sm" style="margin-top:4px"><b>👪 Referencia familiar</b>
-      ${row('Nombre',r.nombre)}${row('Parentesco',r.parentesco)}${row('Cédula',r.cedula)}${row('Dirección',r.direccion)}${row('Teléfono',r.celular)}</div>`:''}
-    <div class="sm" style="margin-top:4px">${t.n} préstamo${t.n===1?'':'s'} · Activos ${t.act} · Prestado ${cop(t.lent)}</div>`:''}
+    ${CV.has(c.id)?`<div style="margin-top:6px;border-top:1px solid #e2e8f0">${rw('Teléfono',c.phone||'Sin teléfono')}${rw('Notas',c.notes)}${rw('Cédula',c.cedula)}${rw('Dirección',c.direccion)}${rw('Cuenta',c.cuenta)}
+    ${hasRef?`<div style="font-size:16px;font-weight:700;padding:12px 0 2px">👪 Referencia familiar</div>${rw('Nombre',r.nombre)}${rw('Parentesco',r.parentesco)}${rw('Cédula',r.cedula)}${rw('Dirección',r.direccion)}${rw('Teléfono',r.celular)}`:''}
+    ${rw('Préstamos',t.n+' · Activos '+t.act)}${rw('Prestado',cop(t.lent))}</div>`:''}
     <div class="row" style="margin-top:8px"><button style="padding:7px" onclick="cliLoan('${c.id}')">Nuevo préstamo</button><button class="l" style="padding:7px" onclick="cliVer('${c.id}')">${CV.has(c.id)?'Ocultar':'Ver'}</button><button class="s" style="padding:7px" onclick="cliEdit('${c.id}')">Editar</button></div></div>`}).join('')
     :'<p class="sm">No hay clientes para mostrar.</p>';
 }
