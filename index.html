@@ -60,7 +60,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <h1><svg viewBox="0 0 64 64" width="26" height="26" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="6.0" y="24" width="14.0" height="34" fill="#ffffff"/><rect x="44.0" y="24" width="14.0" height="34" fill="#ffffff"/><rect x="22.0" y="32" width="20.0" height="26" fill="#ffffff"/><rect x="24.0" y="12" width="16.0" height="46" fill="#ffffff"/><rect x="6.0" y="18" width="2.8" height="6" fill="#ffffff"/><rect x="11.6" y="18" width="2.8" height="6" fill="#ffffff"/><rect x="17.2" y="18" width="2.8" height="6" fill="#ffffff"/><rect x="44.0" y="18" width="2.8" height="6" fill="#ffffff"/><rect x="49.6" y="18" width="2.8" height="6" fill="#ffffff"/><rect x="55.2" y="18" width="2.8" height="6" fill="#ffffff"/><rect x="24.0" y="6" width="3.2" height="6" fill="#ffffff"/><rect x="30.4" y="6" width="3.2" height="6" fill="#ffffff"/><rect x="36.8" y="6" width="3.2" height="6" fill="#ffffff"/><path d="M28 58V46a4 4 0 0 1 8 0V58z" fill="#059669"/><rect x="12.0" y="34" width="2.0" height="8" fill="#059669"/><rect x="50.0" y="34" width="2.0" height="8" fill="#059669"/><rect x="30.0" y="20" width="4.0" height="7" fill="#059669"/></svg>CastPrest</h1>
   <span class="sm" style="color:#cbd5e1"><i id="dot"></i> <span id="stx">Solo local</span></span>
   <button class="s" onclick="openProfile()" id="bpf">👤</button>
-  <button class="s" onclick="open_('cfg')">⚙️</button>
+  <button class="s" onclick="cfgOpen()">⚙️</button>
   <button class="s" onclick="openCli()">👥</button>
   <button class="s" onclick="openWal()">💰</button>
   <button class="s" onclick="openCal()">📅</button>
@@ -180,9 +180,11 @@ body.locked>header,body.locked>main{visibility:hidden}
 <!-- Configuración -->
 <div class="modal" id="cfg"><div class="box">
   <div class="sp"><h3 style="margin:0">Configuración</h3><button class="l" onclick="close_('cfg')">✕</button></div>
-  <label>URL de Google Apps Script (termina en /exec)</label><input id="cu" placeholder="https://script.google.com/macros/s/…/exec">
-  <label>Clave secreta (TOKEN)</label><input id="ct" type="password">
-  <div class="row" style="margin-top:10px"><button onclick="saveCfg()">Guardar y sincronizar</button></div>
+  <label>URL de Google Apps Script (termina en /exec)</label><div style="display:flex;gap:6px"><input id="cu" placeholder="https://script.google.com/macros/s/…/exec" style="margin:0"><button class="s" style="width:auto" onclick="cfgCopy('cu')">Copiar</button></div>
+  <label>Clave secreta (TOKEN)</label><div style="display:flex;gap:6px"><input id="ct" type="password" style="margin:0"><button class="s" style="width:auto" onclick="cfgCopy('ct')">Copiar</button></div>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="cfgun" style="width:auto" onchange="cfgLock()"> 🔓 Quiero editar o borrar la conexión</label>
+  <div class="sm" id="cfgh">🔒 Protegida: solo puedes copiarla.</div>
+  <div class="row" style="margin-top:10px"><button id="cfgsv" onclick="saveCfg()">Guardar y sincronizar</button></div>
 </div></div>
 
 <div class="modal" id="mSim"><div class="box">
@@ -1322,7 +1324,16 @@ function pdfDownload(id){            // solo descarga el PDF del calendario (sin
 }
 
 /* ---------- Configuración ---------- */
+function cfgLock(){   // la conexión queda protegida (solo copiar) mientras no marques la casilla
+  const u=$('cfgun').checked;$('cu').readOnly=!u;$('ct').readOnly=!u;$('cfgsv').disabled=!u;$('cfgsv').style.opacity=u?1:.4;
+  $('cfgh').textContent=u?'🔓 Edición activa: ten cuidado, borrar estos datos desconecta la app.':'🔒 Protegida: solo puedes copiar.';
+}
+function cfgOpen(){$('cu').value=cfg.url;$('ct').value=cfg.token;$('cfgun').checked=!cfg.url;cfgLock();open_('cfg')}   // sin conexión guardada se deja editar
+function cfgCopy(id){const v=$(id).value;if(!v)return toast('No hay nada que copiar');
+  const ok=()=>toast('Copiado');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(ok,()=>cfgCopyOld(id,ok));else cfgCopyOld(id,ok)}
+function cfgCopyOld(id,ok){const e=$(id),t=e.type;e.type='text';e.select();try{document.execCommand('copy');ok()}catch(_){toast('No se pudo copiar')}e.type=t;e.blur()}
 function saveCfg(){
+  if(!$('cfgun').checked)return toast('Marca la casilla para editar');
   cfg.url=$('cu').value.trim();cfg.token=$('ct').value.trim();SV('cg_url',cfg.url);SV('cg_token',cfg.token);
   if(loans.length)SV('cg_dirty','1');close_('cfg');load();syncContact();
 }
@@ -1423,6 +1434,7 @@ function boot(u){
   UP=u;
   if(isLegacy())['cg_url','cg_token'].forEach(k=>{const v=localStorage.getItem(k);if(v!==null&&localStorage.getItem(k+'@'+UP)===null)localStorage.setItem(k+'@'+UP,v)});
   cfg.url=LS('cg_url')||'';cfg.token=LS('cg_token')||'';           // cada usuario tiene su propia conexión
+  $('cu').value=cfg.url;$('ct').value=cfg.token;cfgLock();
   loans=JSON.parse(LS('cg_loans')||'[]');wd=JSON.parse(LS('cg_wd')||'{}');clients=JSON.parse(LS('cg_clients')||'[]');cap0=+(LS('cg_cap0')||0);caps=JSON.parse(LS('cg_caps')||'[]');filter='all';
   $('bpf').textContent='👤 '+me().name.split(' ')[0];
   document.body.classList.remove('locked');close_('lock');
