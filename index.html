@@ -216,6 +216,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <label>Teléfono</label><input id="cep" inputmode="tel">
   <label>Cédula</label><input id="cecd" inputmode="numeric">
   <label>Dirección</label><input id="cedr">
+  <label>Banco o tipo de cuenta</label><input id="cebk" placeholder="Ej: Bancolombia ahorros, Nequi, Daviplata">
   <label>Número de cuenta</label><input id="cecu" inputmode="numeric">
   <h4 style="margin:14px 0 0">Referencia familiar</h4>
   <label>Nombre</label><input id="crn" autocomplete="off">
@@ -936,7 +937,7 @@ function cliRender(){
     const rw=(k,v)=>v?`<div style="display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:16px"><span style="color:var(--m);flex:none">${k}</span><b style="text-align:right;word-break:break-word">${esc(v)}</b></div>`:'';
     return `<div class="card" style="margin-bottom:8px">
     <div class="sp"><b>${esc(c.name)}</b></div>
-    ${CV.has(c.id)?`<div style="margin-top:6px;border-top:1px solid #e2e8f0">${rw('Teléfono',c.phone||'Sin teléfono')}${rw('Notas',c.notes)}${rw('Cédula',c.cedula)}${rw('Dirección',c.direccion)}${rw('Cuenta',c.cuenta)}
+    ${CV.has(c.id)?`<div style="margin-top:6px;border-top:1px solid #e2e8f0">${rw('Teléfono',c.phone||'Sin teléfono')}${rw('Notas',c.notes)}${rw('Cédula',c.cedula)}${rw('Dirección',c.direccion)}${rw('Banco / tipo',c.banco)}${rw('Cuenta',c.cuenta)}
     ${hasRef?`<div style="font-size:16px;font-weight:700;padding:12px 0 2px">👪 Referencia familiar</div>${rw('Nombre',r.nombre)}${rw('Parentesco',r.parentesco)}${rw('Cédula',r.cedula)}${rw('Dirección',r.direccion)}${rw('Teléfono',r.celular)}`:''}
     ${rw('Préstamos',t.n+' · Activos '+t.act)}${rw('Prestado',cop(t.lent))}</div>`:''}
     <div class="row" style="margin-top:8px"><button style="padding:7px" onclick="cliLoan('${c.id}')">Nuevo préstamo</button><button class="l" style="padding:7px" onclick="cliVer('${c.id}')">${CV.has(c.id)?'Ocultar':'Ver'}</button><button class="s" style="padding:7px" onclick="cliEdit('${c.id}')">Editar</button></div></div>`}).join('')
@@ -946,7 +947,7 @@ function cliEdit(id){
   const c=clients.find(x=>x.id===id)||{},t=c.id?cliStats(c).n:0,r=c.ref||{};
   $('cet').textContent=c.id?'Datos del cliente':'Nuevo cliente';$('cei').value=c.id||'';
   $('cen').value=c.name||'';$('cep').value=c.phone||'';$('ceo').value=c.notes||'';
-  $('cecd').value=c.cedula||'';$('cedr').value=c.direccion||'';$('cecu').value=c.cuenta||'';
+  $('cecd').value=c.cedula||'';$('cedr').value=c.direccion||'';$('cecu').value=c.cuenta||'';$('cebk').value=c.banco||'';
   $('crn').value=r.nombre||'';$('crp').value=r.parentesco||'';$('crc').value=r.cedula||'';$('crd').value=r.direccion||'';$('crl').value=r.celular||'';
   $('ced').style.display=c.id&&!t?'':'none';open_('mCe');
 }
@@ -954,7 +955,7 @@ async function cliSave(){
   const id=$('cei').value,name=$('cen').value.trim(),phone=$('cep').value.trim();
   if(!name){toast('Escribe el nombre');return}
   if(clients.find(x=>nk(x.name)===nk(name)&&x.id!==id)){toast('Ya existe un cliente con ese nombre');return}
-  const data={name,phone,notes:$('ceo').value.trim(),cedula:$('cecd').value.trim(),direccion:$('cedr').value.trim(),cuenta:$('cecu').value.trim(),
+  const data={name,phone,notes:$('ceo').value.trim(),cedula:$('cecd').value.trim(),direccion:$('cedr').value.trim(),cuenta:$('cecu').value.trim(),banco:$('cebk').value.trim(),
     ref:{nombre:$('crn').value.trim(),parentesco:$('crp').value.trim(),cedula:$('crc').value.trim(),direccion:$('crd').value.trim(),celular:$('crl').value.trim()}};
   const c=clients.find(x=>x.id===id);
   if(c){
