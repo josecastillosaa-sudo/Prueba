@@ -778,7 +778,7 @@ function cal(){
   for(let d=1;d<=days;d++){
     const dt=`${y}-${p2(m+1)}-${p2(d)}`,it=map[dt]||[];
     const k=it.some(x=>x.c.k==='late')?'late':it.some(x=>x.c.k==='pend')?'pend':it.length?'ok':'';
-    h+=`<button class="cd ${k} ${dt===csel?'sel':''} ${dt===today()?'td':''}" onclick="selDay('${dt}')">${d}<small>${it.length||''}</small></button>`;
+    h+=`<button class="cd ${k} ${dt===csel?'sel':''} ${dt===today()?'td':''}" onclick="selDay('${dt}')">${d}<small>${it.filter(x=>x.c.k!=='ok').length||(it.length?'✓':'')}</small></button>`;
   }
   $('cg').innerHTML=h;
   const it=csel?(map[csel]||[]):[];
