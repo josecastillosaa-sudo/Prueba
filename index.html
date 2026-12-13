@@ -1258,7 +1258,7 @@ function pdfCard(l){
   det.forEach((d,i)=>{if(d.length===1&&d[0].exact)det[i]=[];else det[i]=d.filter(x=>!x.exact)});
   rows.forEach((r,i)=>{if(r.split)det[i].push({l:'Faltaron '+cop(r.split)+': '+(r.splitTo?'a la cuota '+r.splitTo:'a cuota nueva al final'),r:''});
     else if(r.extra&&!det[i].length)det[i].push({l:'cuota extra',r:'',g:1})});
-  const RHs=det.map(d=>RH+Math.max(0,d.length-1)*8),TH=RHs.reduce((a,b)=>a+b,0),H=R0+TH+104;
+  const RHs=det.map(d=>RH+Math.max(0,d.length-1)*8),TH=RHs.reduce((a,b)=>a+b,0),H=R0+TH+104+(l.pdfSim?0:14);
   const hex=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(' ');
   const clean=t=>String(t).replace(/[^\x20-\xFF]/g,'?').replace(/([\\()])/g,'\\$1');
   const box=(x,y,w,h,c)=>ops.push(`${hex(c)} rg ${x} ${(H-y-h).toFixed(1)} ${w} ${h} re f`);
@@ -1293,9 +1293,10 @@ function pdfCard(l){
   }else{
   txt('Saldo pendiente',24,y+8,10,'#64748b');txt(cop(s.rem),336,y+8,13,'#0f172a',1,'r');
   txt(s.next?'Próxima cuota: '+fdate(s.next)+'  -  '+cop(s.due||l.installmentAmount):'Préstamo pagado en su totalidad',24,y+28,10,'#334155',1);
-  txt('Gracias por su puntualidad.',W/2,y+54,9,'#64748b',0,'c');
+  if(s.next)txt('Si no paga la cuota, solo paga el interés: '+cop(intPer(l)),24,y+44,9.5,'#92400e',1);
+  txt('Gracias por su puntualidad.',W/2,y+(s.next?68:54),9,'#64748b',0,'c');
   }
-  txt('CastPrest · Generado el '+fdate(today()),W/2,y+68,8,'#94a3b8',0,'c');
+  txt('CastPrest · Generado el '+fdate(today()),W/2,y+(l.pdfSim?68:82),8,'#94a3b8',0,'c');
   const content=ops.join('\n'),o=[];
   o[1]='<< /Type /Catalog /Pages 2 0 R >>';
   o[2]='<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
