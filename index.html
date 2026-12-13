@@ -433,7 +433,7 @@ function render(){
     .map(([f,n])=>`<button class="${filter===f?'on':''}" onclick="setFilter('${f}')">${n} (${cnt(f)})</button>`).join('');
   const q=$('q').value.toLowerCase(), ord={overdue:0,active:1,paid:2};
   const rows=SL.filter(x=>(filter==='all'||x.s.label===filter)&&(x.l.clientName+' '+x.l.clientPhone).toLowerCase().includes(q))
-    .sort((a,b)=>ord[a.s.label]-ord[b.s.label]);
+    .sort((a,b)=>ord[a.s.label]-ord[b.s.label]||String(a.s.next||'9999').localeCompare(String(b.s.next||'9999'))||a.l.clientName.localeCompare(b.l.clientName));   // dentro de cada estado, primero el que paga más pronto
   $('list').innerHTML=rows.length?rows.map(({l,s})=>`
     <div class="card" style="margin-bottom:10px">
       <div class="sp"><b>${esc(l.clientName)}</b><span class="pill ${s.label}">${LB[s.label]}</span></div>
