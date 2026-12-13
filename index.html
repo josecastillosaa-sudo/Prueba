@@ -1293,7 +1293,7 @@ function pdfCard(l){
   }else{
   txt('Saldo pendiente',24,y+8,10,'#64748b');txt(cop(s.rem),336,y+8,13,'#0f172a',1,'r');
   txt(s.next?'Próxima cuota: '+fdate(s.next)+'  -  '+cop(s.due||l.installmentAmount):'Préstamo pagado en su totalidad',24,y+28,10,'#334155',1);
-  if(s.next)txt('Si no paga la cuota, solo paga el interés: '+cop(intPer(l)),24,y+44,9.5,'#92400e',1);
+  if(s.next)txt('Valor de interés, por no pago de la cuota: '+cop(intPer(l)),24,y+44,9.5,'#92400e',1);
   txt('Gracias por su puntualidad.',W/2,y+(s.next?68:54),9,'#64748b',0,'c');
   }
   txt('CastPrest · Generado el '+fdate(today()),W/2,y+(l.pdfSim?68:82),8,'#94a3b8',0,'c');
