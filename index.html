@@ -396,7 +396,8 @@ function st(l){
     ixp=io.reduce((a,p)=>a+Number(p.amount),0),k=io.length,rem=Math.max(0,l.totalAmount-paid);
   let label='active',next=null,due=0;
   if(rem<=0) label='paid';
-  else{const al=alloc(l),f=al.cov.findIndex((c,i)=>al.amt[i]-c>0.5),n=f<0?al.amt.length-1:f;due=Math.max(0,al.amt[n]-al.cov[n]);next=dueDate(l,n+1);if(next<today())label='overdue'}
+  else{const al=alloc(l),op=i=>al.amt[i]-al.cov[i]>0.5,f=al.cov.findIndex((c,i)=>op(i)&&!al.np[i]),f2=f<0?al.cov.findIndex((c,i)=>op(i)):f,n=f2<0?al.amt.length-1:f2;   // las cuotas «No pagó» no cuentan como vencidas: su interés ya se sumó a la siguiente
+    due=Math.max(0,al.amt[n]-al.cov[n]);next=dueDate(l,n+1);if(f>=0&&next<today())label='overdue'}
   return{paid,rem,label,next,ixp,k,due};
 }
 function sched(l){
@@ -777,7 +778,7 @@ function cal(){
   let h=['L','M','M','J','V','S','D'].map(x=>`<span>${x}</span>`).join('')+'<span></span>'.repeat(first);
   for(let d=1;d<=days;d++){
     const dt=`${y}-${p2(m+1)}-${p2(d)}`,it=map[dt]||[];
-    const k=it.some(x=>x.c.k==='late')?'late':it.some(x=>x.c.k==='pend')?'pend':it.length?'ok':'';
+    const k=it.some(x=>x.c.k==='late'&&!x.c.np)?'late':it.some(x=>x.c.k!=='ok')?'pend':it.length?'ok':'';
     h+=`<button class="cd ${k} ${dt===csel?'sel':''} ${dt===today()?'td':''}" onclick="selDay('${dt}')">${d}<small>${it.filter(x=>x.c.k!=='ok').length||(it.length?'✓':'')}</small></button>`;
   }
   $('cg').innerHTML=h;
@@ -792,7 +793,7 @@ function cal(){
     +(nsel?`<div style="display:flex;gap:6px;margin-bottom:8px;position:sticky;top:0;z-index:5"><button style="flex:1;padding:9px 4px;background:#059669" onclick="calApply('ok')">✅ Pagada</button><button style="flex:1;padding:9px 4px;background:#d97706" onclick="calApply('late')">💰 Interés</button><button style="flex:1;padding:9px 4px;background:#2563eb" onclick="calApply('pend')">🔵 Pendiente</button><button style="flex:1;padding:9px 4px;background:#dc2626" onclick="calApply('np')">🔴 No pagó</button></div>`:''):'';
   $('cl').innerHTML=bar+(npend?`<button style="width:100%;margin-bottom:8px;background:#16a34a" onclick="calMsg()">💬 Enviar mensaje por WhatsApp a ${npend} cliente${npend===1?'':'s'}</button>`:'')+(it.length?it.map(({l,c})=>calItem(l,c)).join(''):'<p class="sm">No hay cuotas este día.</p>');
   const pre=`${y}-${p2(m+1)}-`,mp=Object.keys(map).filter(d=>d.startsWith(pre)).flatMap(d=>map[d]).filter(x=>x.c.k!=='ok');
-  const tsum=mp.reduce((a,x)=>a+x.c.rest,0),lt=mp.filter(x=>x.c.k==='late').reduce((a,x)=>a+x.c.rest,0);
+  const tsum=mp.reduce((a,x)=>a+x.c.rest,0),lt=mp.filter(x=>x.c.k==='late'&&!x.c.np).reduce((a,x)=>a+x.c.rest,0);
   $('cmt2').innerHTML=`<div class="sm" style="color:#166534;text-transform:capitalize">Próximo a cobrar en ${cm.toLocaleDateString('es-CO',{month:'long'})}</div><b style="font-size:20px">${cop(tsum)}</b> <span class="sm">· ${mp.length} cuota${mp.length===1?'':'s'}${lt?' · vencido '+cop(lt):''}</span>`;
 }
 /* ---------- Mensaje por WhatsApp a los clientes de una fecha ---------- */
