@@ -359,6 +359,10 @@ function dueDate(l,i,shift){
 function alloc(l){
   const n=l.installments,amt=Array.from({length:n},(_,i)=>Math.max(0,i===n-1?l.totalAmount-l.installmentAmount*(n-1):l.installmentAmount));
   const org=amt.slice(),cov=new Array(n).fill(0),ipay=new Array(n).fill(0),int=new Array(n).fill(false),split=new Array(n).fill(0),sto={},map={};
+  // «No pagó» (ni cuota ni interés): el interés del periodo se suma a la próxima cuota (o a una cuota nueva si era la última)
+  const npTo={},npL=[],I=intPer(l);
+  Object.keys(l.ov||{}).filter(k=>l.ov[k]==='np').map(Number).sort((a,b)=>a-b).forEach(n=>{const q=n-1;if(q<0||q>=amt.length)return;npL.push(q);
+    if(q+1<amt.length){amt[q+1]+=I;org[q+1]+=I;npTo[q]=q+2}else{amt.push(I);org.push(I);cov.push(0);ipay.push(0);int.push(false);split.push(0);npTo[q]=amt.length}});
   (l.payments||[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(p=>{
     const open=i=>amt[i]-cov[i]>0.5;
     if(p.pin&&p.pin.length){               // abono fijado a cuotas concretas: no lo mueven los demás abonos
@@ -383,11 +387,8 @@ function alloc(l){
     for(let j=amt.length-1;j>f&&a>0.5;j--){const y=Math.min(a,amt[j]-cov[j]);if(y>0){cov[j]+=y;a-=y;rec.tail.push(j);rec.parts[j]=y}} // sobrante: desde la última hacia atrás
     rec.sur=rec.tail.reduce((q,j)=>q+rec.parts[j],0);rec.short=Math.max(0,amt[f]-cov[f]);
   });
-  // «No pagó» (ni cuota ni interés): si la cuota sigue abierta, el interés del periodo se suma a la próxima cuota (o a una cuota nueva si era la última)
-  const np={},npTo={},I=intPer(l);
-  Object.keys(l.ov||{}).filter(k=>l.ov[k]==='np').map(Number).sort((a,b)=>a-b).forEach(n=>{const q=n-1;if(q<0||q>=amt.length||amt[q]-cov[q]<=0.5)return;np[q]=true;
-    if(q+1<amt.length){amt[q+1]+=I;org[q+1]+=I;npTo[q]=q+2}else{amt.push(I);org.push(I);cov.push(0);ipay.push(0);int.push(false);split.push(0);npTo[q]=amt.length}});
-  return{amt,cov,map,org,ipay,int,split,sto,np,npTo};
+  const np={};npL.forEach(q=>{if(amt[q]-cov[q]>0.5)np[q]=true});   // se ve «No pagó» solo mientras la cuota siga abierta
+    return{amt,cov,map,org,ipay,int,split,sto,np,npTo};
 }
 const tot=l=>alloc(l).amt.length;
 function st(l){
@@ -576,11 +577,11 @@ function ovModal(id,n){
   const l=loans.find(x=>x.id===id),c=sched(l)[n-1];
   const intr=intPer(l);
   const plan=unPlan(l,n),base={...l,payments:applyPlan(l,plan)};
-  const pay=manPays(base,n).reduce((a,x)=>a+x,0);
+  const bc=sched(base)[n-1],pay=bc&&bc.rest>0.5?Math.round(bc.rest):0;
   const cur=c.int?'Interés pagado':c.np?'No pagó':c.split?'Abono parcial':CB[c.k][1];
   $('ovt').textContent='Cuota '+n+'/'+tot(l)+' · '+esc(l.clientName);
   $('ovs').textContent='Vence '+c.date+' · '+cop(c.amt)+' · actual: '+cur+(c.man?' (marcada a mano)':'');
-  const dP=c.k==='ok'&&!c.int?'Ya está pagada':'Registra abono(s) por '+cop(pay)+' y baja el saldo'+(c.int?' (quita antes el interés pagado)':'');
+  const dP=c.k==='ok'&&!c.int?'Ya está pagada':'Registra el pago de esta cuota por '+cop(pay)+' (no suma cuotas anteriores)'+(c.int?' (quita antes el interés pagado)':'');
   const dV=c.int?'Ya tiene el interés pagado':c.k==='ok'&&!plan.any?'Ya está pagada con abonos':'Registra solo el interés de '+cop(intr)+'; el valor de la cuota pasa a una cuota nueva al final'+(plan.total>0?' (antes quita lo abonado a esta cuota)':'');
   const dN=plan.any?'Revierte lo marcado a mano (el pago de interés o el abono de «Pagada») y la cuota vuelve a pendiente. No toca los abonos normales ni las demás cuotas':c.k==='ok'?'Está pagada con abonos: para cambiarla quita o edita su abono aquí abajo («Abonos de esta cuota»)':'Ya está pendiente';
   const dR=c.np?'Ya está marcada como no pagó':c.k==='ok'?'Ya está pagada':'No paga ni la cuota ni el interés: queda en rojo y el interés de '+cop(intr)+' se suma a la próxima cuota';
@@ -654,9 +655,9 @@ function markCore(l,n,v){            // aplica Pagada / Pago de interés / Pendi
   else if(v==='pend'){l.payments=pls;msg=plan.any||hadNp?'Cuota '+n+' vuelve a pendiente':c.k==='ok'?'Está pagada con abonos: quita o edita su abono en «Abonos de esta cuota»':'Ya está pendiente'}
   else if(v==='ok'){
     if(c.k==='ok'&&!c.int)msg='La cuota ya está pagada';
-    else{l.payments=pls;const as=manPays(l,n);amt=as.reduce((a,x)=>a+x,0);
+    else{l.payments=pls;const cn=sched(l)[n-1],as=cn&&cn.rest>0.5?[Math.round(cn.rest)]:[];amt=as.reduce((a,x)=>a+x,0);   // solo la cuota n: las anteriores sin pagar quedan como están (olvidadas)
       if(!amt)msg='La cuota ya está cubierta';
-      else{as.forEach(a=>l.payments.push({id:uid(),amount:a,date:today(),method:'Transferencia',note:'Cuota '+n+' marcada como pagada',kind:'cuota',man:n}));msg='Cuota '+n+' pagada: abono de '+cop(amt)}}
+      else{as.forEach(a=>l.payments.push({id:uid(),amount:a,date:today(),method:'Transferencia',note:'Cuota '+n+' marcada como pagada',kind:'cuota',man:n,pin:[{n,a}]}));msg='Cuota '+n+' pagada: abono de '+cop(amt)}}
   }else{
     if(c.int)msg='La cuota ya tiene el interés pagado';
     else if(c.k==='ok'&&!plan.any)msg='La cuota ya está pagada con abonos';
@@ -689,7 +690,7 @@ function calApply(v){
     const r=markCore(L,it.n,v);if(r.amt>0||(v==='pend'&&/vuelve/.test(r.msg)))cnt++;else already++;amt+=r.amt});
   const T={ok:'Marcar como pagadas',late:'Registrar pago de interés',pend:'Dejar pendientes',np:'Marcar como «No pagó»'}[v];
   if(!cnt){toast('Nada que cambiar: '+(already?'ya estaban en ese estado':''));return}
-  const body=v==='pend'?cnt+' cuota(s) vuelven a pendiente (solo lo marcado a mano).':cnt+' registro(s) por '+cop(amt)+(v==='ok'?'. Si un cliente tiene cuotas anteriores sin pagar, también se pagan en orden.':v==='np'?'. El interés de cada una se suma a su próxima cuota.':'. Cada uno suma una cuota al final.')+(already?' '+already+' ya estaban así y no cambian.':'');
+  const body=v==='pend'?cnt+' cuota(s) vuelven a pendiente (solo lo marcado a mano).':cnt+' registro(s) por '+cop(amt)+(v==='ok'?'. Solo se paga cada cuota marcada; las anteriores sin pagar no se suman.':v==='np'?'. El interés de cada una se suma a su próxima cuota.':'. Cada uno suma una cuota al final.')+(already?' '+already+' ya estaban así y no cambian.':'');
   ask(T+'?',body,async()=>{
     const touched=new Set();
     items.forEach(it=>{const l=loans.find(x=>x.id===it.id);markCore(l,it.n,v);touched.add(l.id)});
