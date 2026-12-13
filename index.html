@@ -149,8 +149,7 @@ body.locked>header,body.locked>main{visibility:hidden}
 
 <!-- Historial -->
 <div class="modal" id="mHist"><div class="box">
-  <button class="l" id="hback" style="display:none;width:100%;margin-bottom:8px;text-align:left" onclick="histBack()">← Volver al calendario</button>
-  <div class="sp"><h3 id="hn" style="margin:0"></h3><button class="l" onclick="HBACK=false;close_('mHist')">✕</button></div>
+  <div class="sp"><h3 id="hn" style="margin:0"></h3><button class="l" id="hx" onclick="HBACK=false;close_('mHist')">✕</button></div>
   <p class="sm" id="hs"></p><div id="hb"></div>
   <div id="hnotes"></div><h4 style="margin-bottom:0">Calendario de cuotas</h4><p class="sm" style="margin:2px 0 6px">Toca una cuota para marcarla a mano: Pagada registra el abono, Vencida registra abono de interés (✎ = marcada a mano).</p><div id="hc"></div>
   <h4>Abonos</h4><div id="hp"></div>
@@ -740,7 +739,7 @@ async function savePay(){
 let HBACK=false;   // el historial se abrió desde el calendario: se ofrece volver a él
 function histBack(){HBACK=false;close_('mHist');cal();open_('mCal')}
 function hist(id){
-  $('hback').style.display=HBACK?'':'none';
+  $('hx').textContent=HBACK?'←':'✕';$('hx').onclick=HBACK?histBack:()=>{HBACK=false;close_('mHist')};   // desde el calendario, la flecha ocupa el lugar de la ✕ y vuelve a él
   const l=loans.find(x=>x.id===id),s=st(l);
   $('hn').textContent=l.clientName;$('hs').textContent=`${l.clientPhone} · Inicio ${l.startDate} · Interés ${rt(l)}% mensual (${cop(l.totalAmount-l.principal)}) · Mi ganancia ${pp(l)}% = ${cop((l.totalAmount-l.principal)*pp(l)/100)}`;
   $('hb').innerHTML=`<div class="grid"><div class="card k"><span>Capital</span><b>${cop(l.principal)}</b></div>
