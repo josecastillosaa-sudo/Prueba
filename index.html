@@ -852,8 +852,8 @@ function msgNext(){
 
 function calItem(l,c){               // checkbox para marcar + nombre del cliente (abre el historial) + cuota
   const val=c.k==='ok'?c.amt:c.rest,key=l.id+'|'+c.n,on=calSel.has(key),ok=c.k==='ok';
-  return `<div class="card" style="margin-bottom:6px;display:flex;gap:10px;align-items:center;${on?'background:#e2e8f0;':''}">
-    <input type="checkbox" ${on?'checked':''} onchange="calTog('${key}',this.checked)" style="width:26px;height:26px;flex:none;margin:0">
+  return `<div class="card" style="margin-bottom:6px;display:flex;gap:10px;align-items:center;${on&&!ok?'background:#e2e8f0;':''}">
+    ${ok?'':`<input type="checkbox" ${on?'checked':''} onchange="calTog('${key}',this.checked)" style="width:26px;height:26px;flex:none;margin:0">`}
     <div style="flex:1;cursor:pointer" onclick="close_('mCal');hist('${l.id}')"><b style="${ok?'color:#059669':''}">${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}${c.int?' · interés pagado '+cop(c.ip):''}</div></div>
     <div style="text-align:right"><b style="${ok?'color:#059669':''}">${cop(val)}</b><div>${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés</span>`:`<span class="pill ${CBL(c)[0]}">${CBL(c)[1]}</span>`}</div></div></div>`;
 }
