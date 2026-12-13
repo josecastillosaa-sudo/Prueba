@@ -149,7 +149,8 @@ body.locked>header,body.locked>main{visibility:hidden}
 
 <!-- Historial -->
 <div class="modal" id="mHist"><div class="box">
-  <div class="sp"><h3 id="hn" style="margin:0"></h3><button class="l" onclick="close_('mHist')">✕</button></div>
+  <button class="l" id="hback" style="display:none;width:100%;margin-bottom:8px;text-align:left" onclick="histBack()">← Volver al calendario</button>
+  <div class="sp"><h3 id="hn" style="margin:0"></h3><button class="l" onclick="HBACK=false;close_('mHist')">✕</button></div>
   <p class="sm" id="hs"></p><div id="hb"></div>
   <div id="hnotes"></div><h4 style="margin-bottom:0">Calendario de cuotas</h4><p class="sm" style="margin:2px 0 6px">Toca una cuota para marcarla a mano: Pagada registra el abono, Vencida registra abono de interés (✎ = marcada a mano).</p><div id="hc"></div>
   <h4>Abonos</h4><div id="hp"></div>
@@ -443,7 +444,7 @@ function render(){
       <div class="sp"><span>Saldo <b>${cop(s.rem)}</b> de ${cop(l.totalAmount)}</span><span class="sm">${s.next?'Próx. pago '+s.next:'Completado'}${s.k?' · interés pagado '+cop(s.ixp):''}</span></div>
       <div class="row" style="margin-top:10px">
         ${s.label!=='paid'?`<button onclick="payModal('${l.id}')">Abonar</button>`:''}
-        <button class="s" onclick="hist('${l.id}')">Historial</button>
+        <button class="s" onclick="HBACK=false;hist('${l.id}')">Historial</button>
       </div></div>`).join(''):'<p class="sm" style="text-align:center;padding:30px">No hay préstamos para mostrar.</p>';
 }
 
@@ -736,7 +737,10 @@ async function savePay(){
   l.payments=[...(l.payments||[]),{id:uid(),amount:a,date:$('pd').value||today(),method:$('pm').value,note:$('pn').value.trim(),kind:$('pk').value==='interes'?'interes':'cuota',...($('pk').value==='interes'?{cn:(sched(l).find(c=>c.k!=='ok')||{n:tot(l)}).n}:{})}];
   keep();render();close_('mPay');toast($('pk').value==='interes'?'Interés de '+cop(a)+' registrado: se suma una cuota al final':'Abono de '+cop(a)+' registrado');await push({action:'saveLoan',loan:l});
 }
+let HBACK=false;   // el historial se abrió desde el calendario: se ofrece volver a él
+function histBack(){HBACK=false;close_('mHist');cal();open_('mCal')}
 function hist(id){
+  $('hback').style.display=HBACK?'':'none';
   const l=loans.find(x=>x.id===id),s=st(l);
   $('hn').textContent=l.clientName;$('hs').textContent=`${l.clientPhone} · Inicio ${l.startDate} · Interés ${rt(l)}% mensual (${cop(l.totalAmount-l.principal)}) · Mi ganancia ${pp(l)}% = ${cop((l.totalAmount-l.principal)*pp(l)/100)}`;
   $('hb').innerHTML=`<div class="grid"><div class="card k"><span>Capital</span><b>${cop(l.principal)}</b></div>
@@ -856,7 +860,7 @@ function calItem(l,c){               // checkbox para marcar + nombre del client
   const val=c.k==='ok'?c.amt:c.rest,key=l.id+'|'+c.n,on=calSel.has(key),ok=c.k==='ok';
   return `<div class="card" style="margin-bottom:6px;display:flex;gap:10px;align-items:center;${on&&!ok?'background:#e2e8f0;':''}">
     ${ok?'':`<input type="checkbox" ${on?'checked':''} onchange="calTog('${key}',this.checked)" style="width:26px;height:26px;flex:none;margin:0">`}
-    <div style="flex:1;cursor:pointer" onclick="close_('mCal');hist('${l.id}')"><b style="${ok?'color:#059669':''}">${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}${c.int?' · interés pagado '+cop(c.ip):''}</div></div>
+    <div style="flex:1;cursor:pointer" onclick="close_('mCal');HBACK=true;hist('${l.id}')"><b style="${ok?'color:#059669':''}">${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}${c.int?' · interés pagado '+cop(c.ip):''}</div></div>
     <div style="text-align:right"><b style="${ok?'color:#059669':''}">${cop(val)}</b><div>${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés</span>`:`<span class="pill ${CBL(c)[0]}">${CBL(c)[1]}</span>`}</div></div></div>`;
 }
 function calRemind(id,n){
