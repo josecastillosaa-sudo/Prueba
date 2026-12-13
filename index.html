@@ -335,6 +335,7 @@ async function load(){
 const PD={diaria:1,semanal:7,quincenal:15};
 const QP={'q5-20':[5,20],'q1-15':[1,15],'q15-30':[15,30],'q25-10':[10,25]};
 const isQ=f=>f==='quincenal'||/^q\d/.test(f);
+const byLoanDate=(a,b)=>String(b.startDate||'').localeCompare(String(a.startDate||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||''));   // préstamo más reciente primero
 const FL=f=>({'q5-20':'Quincena 05-20','q1-15':'Quincena 1-15','q15-30':'Quincena 15-30','q25-10':'Quincena 25-10',mensual:'Mensual',semanal:'Semanal',quincenal:'Quincena (cada 15 días)',personalizada:'Fechas personalizadas'})[f]||f;
 function nextQ(s,pat){            // siguiente día de pago de la quincena, estrictamente después de s
   const [y0,m0,d0]=s.split('-').map(Number);
@@ -1173,12 +1174,12 @@ function perCalc(){
   const lab={1:all?'Capital en la calle':'Capital prestado',3:capOnly?'Capital por cobrar':'Por cobrar',5:capOnly?'Capital':'Interés ganado',6:capOnly?'Capital del periodo (cobrado + por cobrar)':'Interés proyectado',
     7:'Mi ganancia cobrada',8:'Mi ganancia por cobrar',9:'Mi ganancia pendiente por retirar 👆',10:all?'Préstamos realizados':'Préstamos del periodo'};
   const items={
-    1:rows.filter(r=>r.lent>0.5).map(r=>({name:r.l.clientName,v:r.lent,sub:`Prestado el ${r.l.startDate} · total a pagar ${cop(r.l.totalAmount)}`})),
+    1:rows.filter(r=>r.lent>0.5).sort((a,b)=>byLoanDate(a.l,b.l)).map(r=>({name:r.l.clientName,v:r.lent,sub:`Prestado el ${r.l.startDate} · total a pagar ${cop(r.l.totalAmount)}`})),
     3:rows.filter(r=>(capOnly?r.pxCap:r.pxRest)>0.5).map(r=>({name:r.l.clientName,v:capOnly?r.pxCap:r.pxRest,sub:`${r.n} cuota${r.n===1?'':'s'} sin pagar con fecha en el periodo${capOnly?' · parte de capital':' · '+cop(r.pxCap)+' capital + '+cop(r.pxInt)+' interés'}`})),
     5:rows.filter(r=>(capOnly?r.cobCap:r.cobInt)>0.5).map(r=>({name:r.l.clientName,v:capOnly?r.cobCap:r.cobInt,sub:capOnly?'Parte de capital de los pagos hechos en el periodo':'Parte de interés de los pagos hechos en el periodo (incluye pagos de solo interés)'})),
     6:rows.filter(r=>(capOnly?r.pxCap+r.cobCap:r.pxInt)>0.5).map(r=>({name:r.l.clientName,v:capOnly?r.pxCap+r.cobCap:r.pxInt,sub:capOnly?`Cobrado ${cop(r.cobCap)} + por cobrar ${cop(r.pxCap)}`:'Interés de las cuotas sin pagar con fecha en el periodo'})),
     8:rows.filter(r=>r.pxG>0.5).map(r=>({name:r.l.clientName,v:r.pxG,sub:`${pp(r.l)}% del interés por cobrar (${cop(r.pxInt)})`})),
-    10:rows.filter(r=>r.started).map(r=>({name:r.l.clientName,v:r.l.principal,sub:`Prestado el ${r.l.startDate}`}))};
+    10:rows.filter(r=>r.started).sort((a,b)=>byLoanDate(a.l,b.l)).map(r=>({name:r.l.clientName,v:r.l.principal,sub:`Prestado el ${r.l.startDate}`}))};
   return{V,lab,items,label,all,sfx,rows,apList};
 }
 function perApply(){
@@ -1209,7 +1210,7 @@ function kpiCap(){                   // detalle de la casilla "Capital": aportes
   const apH=ap.slice().sort((a,b)=>a.date<b.date?1:-1).map(x=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(x.amount)}</b><div class="sm">${x.date}${x.note?' · '+esc(x.note):''}</div></div><button class="l" onclick="capDel('${x.id}')">🗑</button></div>`).join('');
   $('wdl').innerHTML=form+sec('Capital ingresado',si,1,apH)
     +sec('Capital cobrado (pagos)',sc,1,cob.sort((a,b)=>b.cobCap-a.cobCap).map(r=>card(r.l.clientName,r.cobCap,'Parte de capital de los pagos recibidos')).join(''))
-    +sec('Préstamos entregados',sl,-1,len.sort((a,b)=>b.lentAll-a.lentAll).map(r=>card(r.l.clientName,r.lentAll,'Prestado el '+r.l.startDate)).join(''));
+    +sec('Préstamos entregados',sl,-1,len.sort((a,b)=>byLoanDate(a.l,b.l)).map(r=>card(r.l.clientName,r.lentAll,'Prestado el '+r.l.startDate)).join(''));
   open_('mWd');
 }
 function capAdd(){
