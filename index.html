@@ -417,7 +417,7 @@ const PL={diaria:'diarias',semanal:'semanales',quincenal:'quincenales','q5-20':'
 /* ---------- Render ---------- */
 function setFilter(f){filter=f;render()}
 function render(){
-  const S=loans.map(l=>({l,s:st(l)}));
+  const S=loans.map(l=>({l,s:st(l)})),RG=perRange(),SL=S.filter(x=>x.l.startDate>=RG.A&&x.l.startDate<=RG.B);   // la lista sigue el periodo elegido (Todo / Quincena / Mes / Año): préstamos realizados en él
   let ap=0,ac=0,pe=0,rc=0,ie=0,ip=0,ge=0,gp=0;
   S.forEach(({l,s})=>{if(s.label!=='paid'){ap+=l.principal;ac++;pe+=s.rem}
     const cov=Math.min(s.paid,l.totalAmount),e=l.totalAmount>0?cov*(l.totalAmount-l.principal)/l.totalAmount:0;rc+=cov-e;ie+=e;ip+=(l.totalAmount-l.principal)-e;ge+=e*pp(l)/100;gp+=((l.totalAmount-l.principal)-e)*pp(l)/100;ie+=s.ixp;ge+=s.ixp*pp(l)/100});
@@ -427,12 +427,12 @@ function render(){
   $('knxl').textContent='📅 Próximo a cobrar · hasta el '+fshort(nx.cuts[w0]);$('knx').textContent=cop(gs('amt'));
   const lu=[w0+1,w0+2].filter(w=>w<nx.cuts.length).map(w=>`${fshort(nx.cuts[w])} <b>${cop(nx.wt[w])}</b>`).join(' · ');
   $('knxd').innerHTML=(G.length?`${G.length} cuota${G.length===1?'':'s'}<br><b>Capital ${cop(gs('cap'))}</b> + interés ${cop(gs('int'))}`:'Sin cuotas por cobrar en las próximas fechas')+(lu?`<br>Luego: ${lu}`:'');
-  const cnt=f=>S.filter(x=>f==='all'||x.s.label===f).length, od=cnt('overdue');
+  const cnt=f=>SL.filter(x=>f==='all'||x.s.label===f).length, od=S.filter(x=>x.s.label==='overdue').length;
   $('alert').style.display=od?'block':'none';$('alert').textContent=`⚠️ ${od} préstamo${od>1?'s':''} con pago vencido`;
   $('tabs').innerHTML=[['all','Todos'],['active','Al día'],['overdue','Vencidos'],['paid','Pagados']]
     .map(([f,n])=>`<button class="${filter===f?'on':''}" onclick="setFilter('${f}')">${n} (${cnt(f)})</button>`).join('');
   const q=$('q').value.toLowerCase(), ord={overdue:0,active:1,paid:2};
-  const rows=S.filter(x=>(filter==='all'||x.s.label===filter)&&(x.l.clientName+' '+x.l.clientPhone).toLowerCase().includes(q))
+  const rows=SL.filter(x=>(filter==='all'||x.s.label===filter)&&(x.l.clientName+' '+x.l.clientPhone).toLowerCase().includes(q))
     .sort((a,b)=>ord[a.s.label]-ord[b.s.label]);
   $('list').innerHTML=rows.length?rows.map(({l,s})=>`
     <div class="card" style="margin-bottom:10px">
