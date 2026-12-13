@@ -1196,13 +1196,16 @@ function perApply(){
 function ensureCaps(){               // el antiguo "capital inicial" pasa a ser el primer aporte
   if(cap0>0){caps.push({id:uid(),amount:cap0,date:today(),note:'Capital inicial'});cap0=0;keepCap0();keepCaps();pushCaps();pushCap0()}
 }
+const CSO=new Set();function capTog(t){CSO.has(t)?CSO.delete(t):CSO.add(t);const y=$('wdl').scrollTop;kpiCap();$('wdl').scrollTop=y}
 function kpiCap(){                   // detalle de la casilla "Capital": aportes + cobrado − prestado
+  if(!$('mWd').classList.contains('on'))CSO.clear();   // al abrir la ventana, los bloques arrancan cerrados
   ensureCaps();
   const C=perCalc(),R=C.rows,cob=R.filter(r=>r.cobCap>0.5),len=R.filter(r=>r.lentAll>0.5),ap=C.apList;
   const si=ap.reduce((a,x)=>a+Number(x.amount),0),sc=cob.reduce((a,r)=>a+r.cobCap,0),sl=len.reduce((a,r)=>a+r.lentAll,0),tot=si+sc-sl;
   $('wdt').textContent='Capital'+(C.all?'':' · '+C.label);
   $('wds').innerHTML=`${C.all?'Todo el tiempo.':C.label+'.'} Capital = capital ingresado + capital cobrado − préstamos entregados.<br>Total <b>${cop(tot)}</b>`;
-  const sec=(t,v,sign,body)=>`<div class="sp" style="margin:12px 0 6px;padding:6px 10px;background:${sign>0?'#dcfce7':'#fee2e2'};border-radius:8px"><b>${t}</b><b>${sign>0?'+':'−'}${cop(v)}</b></div>`+(body||'<p class="sm">Nada en este periodo.</p>');
+  const sec=(t,v,sign,body)=>{const shut=!CSO.has(t);   // cada bloque se puede ocultar o ver con su flechita
+    return `<div class="sp" style="margin:12px 0 6px;padding:6px 10px;background:${sign>0?'#dcfce7':'#fee2e2'};border-radius:8px;cursor:pointer" onclick="capTog(this.dataset.t)" data-t="${esc(t)}"><b>${shut?'▸':'▾'} ${t}</b><b>${sign>0?'+':'−'}${cop(v)}</b></div>`+(shut?'':(body||'<p class="sm">Nada en este periodo.</p>'))};
   const card=(n,v,sub)=>`<div class="card" style="margin-bottom:6px"><div class="sp"><b>${esc(n)}</b><b>${cop(v)}</b></div><div class="sm">${esc(sub)}</div></div>`;
   const form=`<div class="card" style="margin-bottom:6px"><label style="margin-top:0">➕ Ingresar capital (lo que pones para prestar)</label>
     <div class="row"><div><input id="capa" type="text" inputmode="numeric" placeholder="Monto" oninput="fmtMoney(this)"></div><div><input id="capd" type="date" value="${today()}"></div></div>
@@ -1216,7 +1219,7 @@ function kpiCap(){                   // detalle de la casilla "Capital": aportes
 function capAdd(){
   const a=num($('capa').value);if(a<=0){toast('Escribe el monto');return}
   caps.push({id:uid(),amount:a,date:$('capd').value||today(),note:$('capn').value.trim()});
-  keepCaps();pushCaps();render();kpiCap();toast('Capital ingresado: '+cop(a));
+  CSO.add('Capital ingresado');keepCaps();pushCaps();render();kpiCap();toast('Capital ingresado: '+cop(a));
 }
 function capDel(id){ask('¿Eliminar este ingreso de capital?','La casilla Capital bajará por ese monto.',()=>{caps=caps.filter(x=>x.id!==id);keepCaps();pushCaps();render();kpiCap()})}
 function kpiP(n){
