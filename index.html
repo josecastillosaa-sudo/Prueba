@@ -121,7 +121,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <div class="row"><div><label>Capital</label><input id="fa" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoney(this);calc()"></div>
   <div><label>Interés mensual %</label><input id="fi" type="number" min="0" step="any" value="20" oninput="$('fq').value='';$('fq').dataset.t='';$('fv').dataset.t='';calc()"></div></div>
   <div class="row"><div><label>Cuotas</label><input id="fc" type="number" min="1" value="1" oninput="calc()"></div>
-  <div><label>Periodo de las cuotas</label><select id="ff" onchange="autoFirst();calc()"><option value="q5-20">Quincena 05-20</option><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="mensual" selected>Mensual</option></select></div></div>
+  <div><label>Periodo de las cuotas</label><select id="ff" onchange="autoFirst();calc()"><option value="q5-20">Quincena 05-20</option><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="semanal">Semanal (cada 7 días)</option><option value="mensual" selected>Mensual</option></select></div></div>
   <label>💵 Valor de la cuota (opcional · te calcula el interés)</label><input id="fq" type="text" inputmode="numeric" placeholder="Escribe la cuota y te digo el interés" oninput="fmtMoney(this);this.dataset.t=this.value?1:'';$('fv').dataset.t='';calc()">
   <label>💰 Valor del interés en pesos (opcional · te calcula el %)</label><input id="fv" type="text" inputmode="numeric" placeholder="Escribe el interés total en pesos" oninput="fmtMoney(this);if(!this.dataset.t)this.dataset.cb=$('fcalc').dataset.c||'';this.dataset.t=this.value?1:'';$('fq').value='';$('fq').dataset.t='';calc()">
   <label>Mi ganancia (% del interés)</label><input id="fg" type="number" min="0" max="100" step="1" value="100" oninput="calc()">
@@ -195,7 +195,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <label>Interés mensual %</label><input id="si" type="number" min="0" step="0.5" oninput="simRender()">
   <p class="sm" id="sih" style="margin:4px 0 0"></p>
   <label>Periodo de las cuotas</label>
-  <select id="sp" onchange="simRender()"><option value="q5-20">Quincena 05-20</option><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="mensual" selected>Mensual</option></select>
+  <select id="sp" onchange="simRender()"><option value="q5-20">Quincena 05-20</option><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="semanal">Semanal (cada 7 días)</option><option value="mensual" selected>Mensual</option></select>
   <div class="row"><div><label>Número de cuotas</label><input id="scu" type="number" min="1" max="60" oninput="simRender()"></div>
   <div><label>Fecha de inicio</label><input id="sd" type="date" oninput="simRender()"></div></div>
   <label>Nombre del cliente (opcional, para el PDF)</label><input id="snm" placeholder="Ej. María Pérez">
@@ -275,7 +275,7 @@ const SCOPED=/^cg_(loans|dirty|dels|wd|clients|pp|ir|url|token)$/,kk=k=>SCOPED.t
 const LS=k=>localStorage.getItem(kk(k)), SV=(k,v)=>localStorage.setItem(kk(k),v);
 const cop=n=>(Math.round(n)<0?'-$':'$')+Math.abs(Math.round(n)).toLocaleString('es-CO');
 const today=()=>new Date().toLocaleDateString('sv');
-const intPer=l=>{const x=l.principal*l.interestRate/100*(isQ(l.frequency)?.5:1),r=Math.round(x/1000)*1000;return r>0?r:Math.round(x)};   // interés del periodo, redondeado al millar (128.333 → 128.000)
+const intPer=l=>{const x=l.principal*l.interestRate/100*(isQ(l.frequency)?.5:l.frequency==='semanal'?.25:1),r=Math.round(x/1000)*1000;return r>0?r:Math.round(x)};   // interés del periodo, redondeado al millar (128.333 → 128.000)
 const rt=l=>+(+l.interestRate).toFixed(2);   // el interés se muestra con máximo 2 decimales
 const pp=l=>l.profitPct===''||l.profitPct==null?100:+l.profitPct;
 const num=v=>+String(v||'').replace(/\D/g,'')||0;
@@ -335,7 +335,7 @@ async function load(){
 const PD={diaria:1,semanal:7,quincenal:15};
 const QP={'q5-20':[5,20],'q1-15':[1,15],'q15-30':[15,30],'q25-10':[10,25]};
 const isQ=f=>f==='quincenal'||/^q\d/.test(f);
-const FL=f=>({'q5-20':'Quincena 05-20','q1-15':'Quincena 1-15','q15-30':'Quincena 15-30','q25-10':'Quincena 25-10',mensual:'Mensual',quincenal:'Quincena (cada 15 días)',personalizada:'Fechas personalizadas'})[f]||f;
+const FL=f=>({'q5-20':'Quincena 05-20','q1-15':'Quincena 1-15','q15-30':'Quincena 15-30','q25-10':'Quincena 25-10',mensual:'Mensual',semanal:'Semanal (cada 7 días)',quincenal:'Quincena (cada 15 días)',personalizada:'Fechas personalizadas'})[f]||f;
 function nextQ(s,pat){            // siguiente día de pago de la quincena, estrictamente después de s
   const [y0,m0,d0]=s.split('-').map(Number);
   for(let k=0;k<3;k++){
@@ -453,6 +453,7 @@ function autoFirst(){
 function autoMonths(n,f){
   if(f==='mensual')return n;
   if(isQ(f))return n/2;
+  if(f==='semanal')return n/4;   // 4 semanas = 1 mes
   const ds=[...$('fcd').querySelectorAll('input')].map(i=>i.value).filter(Boolean).sort();
   if(!ds.length)return n;
   return Math.max(1,Math.ceil((new Date(ds[ds.length-1])-new Date($('fd').value||today()))/864e5/30));
@@ -866,7 +867,7 @@ function openSim(){
   simRender();open_('mSim');
 }
 const simSel=()=>Math.max(1,Math.min(60,Math.round(+$('scu').value||1)));
-function simPlan(p,r,per,n){const mo=isQ(per)?n/2:n,int=Math.round(p*r/100*mo),t=p+int,inst=Math.ceil(t/n);return{int,t,inst,last:t-inst*(n-1)}}
+function simPlan(p,r,per,n){const mo=isQ(per)?n/2:per==='semanal'?n/4:n,int=Math.round(p*r/100*mo),t=p+int,inst=Math.ceil(t/n);return{int,t,inst,last:t-inst*(n-1)}}
 function simPick(n){$('scu').value=n;simRender()}
 function simRender(){
   const p=num($('sc').value),r=Math.max(0,+$('si').value||0),per=$('sp').value,sel=simSel();
