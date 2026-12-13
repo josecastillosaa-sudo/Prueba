@@ -608,7 +608,12 @@ function abPlan(l,n,a){
   if(a<rest-0.5){const cand=S.filter(x=>x.n!==n&&x.k!=='ok').sort((x,y)=>x.n-y.n),to=AB.to&&cand.some(x=>x.n===AB.to)?AB.to:null;
     return{pin:[{n,a,close:true,to}],short:rest-a,over:0,left:0,cand,rest,sel:new Map(),to}}
   const over=a-rest,cand=S.filter(x=>x.n!==n&&x.k!=='ok').sort((x,y)=>y.n-x.n);
-  let sel=AB.sel;if(!sel){sel=new Map();let o=over;for(const x of cand){if(o<=0.5)break;const y=Math.min(x.rest,o);sel.set(x.n,y);o-=y}}
+  let sel=AB.sel;if(!sel){sel=new Map();let o=over;
+    for(let i=0;i<cand.length;i++){const x=cand[i];if(o<=0.5)break;const y=Math.min(x.rest,o);
+      if(y<x.rest-0.5&&cand[i+1]){      // sobrante que no alcanza a cerrar la cuota: se reparte con la cuota anterior para que queden parejas (ej. 350 y 50 → 200 y 200)
+        const z=cand[i+1],p=Math.round((o+x.rest-z.rest)/2),q=o-p;
+        if(p>=0&&q>=0&&p<=x.rest&&q<=z.rest){sel.set(x.n,p);sel.set(z.n,q);o=0;break}}
+      sel.set(x.n,y);o-=y}}
   const pin=[{n,a:rest}],fin=new Map();let o=over;
   cand.forEach(x=>{if(!sel.has(x.n))return;const y=Math.max(0,Math.min(Number(sel.get(x.n))||0,x.rest,o));fin.set(x.n,y);if(y>0.5){pin.push({n:x.n,a:y});o-=y}});
   return{pin,short:0,over,left:o>0.5?o:0,cand,sel:fin,rest};
