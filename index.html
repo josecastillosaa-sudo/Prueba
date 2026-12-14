@@ -361,11 +361,11 @@ function alloc(l){
   const n=l.installments,amt=Array.from({length:n},(_,i)=>Math.max(0,i===n-1?l.totalAmount-l.installmentAmount*(n-1):l.installmentAmount));
   const org=amt.slice(),cov=new Array(n).fill(0),ipay=new Array(n).fill(0),int=new Array(n).fill(false),split=new Array(n).fill(0),sto={},map={};
   // «No pagó» (ni cuota ni interés): el interés del periodo se suma a la próxima cuota (o a una cuota nueva si era la última)
-  // Si varias seguidas no pagan, el cobro se acumula: cada una pasa un interés por cada cuota anterior sin pagar (incluida ella) más lo que ya traía.
-  // Ej. interés 45: la 1ª pasa 45 a la 2ª; la 2ª pasa 2×45 + 45 = 135 a la 3ª (cuota 135 + 135 = 270)
+  // Si varias seguidas no pagan, los intereses se van sumando: la siguiente cuota recibe un interés por cada cuota seguida sin pagar.
+  // Ej. interés 45: la 1ª pasa 45 a la 2ª (180); la 2ª pasa 2×45 = 90 a la 3ª (135 + 90 = 225)
   const npTo={},npAdd={},npL=[],I=intPer(l);let pq=-9,run=0,pAdd=0;
   Object.keys(l.ov||{}).filter(k=>l.ov[k]==='np').map(Number).sort((a,b)=>a-b).forEach(n=>{const q=n-1;if(q<0||q>=amt.length)return;npL.push(q);
-    const chain=q===pq+1;run=chain?run+1:1;const add=run*I+(chain?pAdd:0);pq=q;pAdd=add;npAdd[q]=add;
+    const chain=q===pq+1;run=chain?run+1:1;const add=run*I;pq=q;pAdd=add;npAdd[q]=add;
     if(q+1<amt.length){amt[q+1]+=add;org[q+1]+=add;npTo[q]=q+2}else{amt.push(add);org.push(add);cov.push(0);ipay.push(0);int.push(false);split.push(0);npTo[q]=amt.length}});
   (l.payments||[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(p=>{
     const open=i=>amt[i]-cov[i]>0.5;
