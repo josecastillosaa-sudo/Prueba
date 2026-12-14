@@ -366,7 +366,8 @@ function alloc(l){
   const npTo={},npAdd={},npL=[],I=intPer(l);let pq=-9,run=0,pAdd=0;
   Object.keys(l.ov||{}).filter(k=>l.ov[k]==='np').map(Number).sort((a,b)=>a-b).forEach(n=>{const q=n-1;if(q<0||q>=amt.length)return;npL.push(q);
     const chain=q===pq+1;run=chain?run+1:1;const add=run*I;pq=q;pAdd=add;npAdd[q]=add;
-    if(q+1<amt.length){amt[q+1]+=add;org[q+1]+=add;npTo[q]=q+2}else{amt.push(add);org.push(add);cov.push(0);ipay.push(0);int.push(false);split.push(0);npTo[q]=amt.length}});
+    const bs=Number(l.installmentAmount)||0;amt.push(bs);org.push(bs);cov.push(0);ipay.push(0);int.push(false);split.push(0);   // cada «No pagó» agrega una cuota más al final
+    amt[q+1]+=add;org[q+1]+=add;npTo[q]=q+2});
   (l.payments||[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(p=>{
     const open=i=>amt[i]-cov[i]>0.5;
     if(p.pin&&p.pin.length){               // abono fijado a cuotas concretas: no lo mueven los demás abonos
@@ -397,12 +398,14 @@ function alloc(l){
 const tot=l=>alloc(l).amt.length;
 function st(l){
   const ps=l.payments||[],io=ps.filter(p=>p.kind==='interes'),paid=ps.filter(p=>p.kind!=='interes').reduce((a,p)=>a+Number(p.amount),0),
-    ixp=io.reduce((a,p)=>a+Number(p.amount),0),k=io.length,rem=Math.max(0,l.totalAmount-paid);
+    ixp=io.reduce((a,p)=>a+Number(p.amount),0),k=io.length,
+    plus=Math.max(0,Math.round(alloc(l).amt.reduce((a,x)=>a+x,0)-l.totalAmount)),   // lo que se suma por «No pagó» (intereses + cuotas nuevas)
+    rem=Math.max(0,l.totalAmount+plus-paid);
   let label='active',next=null,due=0;
   if(rem<=0) label='paid';
   else{const al=alloc(l),op=i=>al.amt[i]-al.cov[i]>0.5,f=al.cov.findIndex((c,i)=>op(i)&&!al.np[i]),f2=f<0?al.cov.findIndex((c,i)=>op(i)):f,n=f2<0?al.amt.length-1:f2;   // las cuotas «No pagó» no cuentan como vencidas: su interés ya se sumó a la siguiente
     due=Math.max(0,al.amt[n]-al.cov[n]);next=dueDate(l,n+1);if(f>=0&&next<today())label='overdue'}
-  return{paid,rem,label,next,ixp,k,due};
+  return{paid,rem,label,next,ixp,k,due,plus};
 }
 function sched(l){
   const {amt,cov,org,ipay,int,split,sto,np,npTo,npAdd}=alloc(l);
@@ -590,7 +593,7 @@ function ovModal(id,n){
   const dP=c.k==='ok'&&!c.int?'Ya está pagada':'Registra el pago de esta cuota por '+cop(pay)+' (no suma cuotas anteriores)'+(c.int?' (quita antes el interés pagado)':'');
   const dV=c.int?'Ya tiene el interés pagado':c.k==='ok'&&!plan.any?'Ya está pagada con abonos':'Registra solo el interés de '+cop(intr)+'; el valor de la cuota pasa a una cuota nueva al final'+(plan.total>0?' (antes quita lo abonado a esta cuota)':'');
   const dN=plan.any?'Revierte lo marcado a mano (el pago de interés o el abono de «Pagada») y la cuota vuelve a pendiente. No toca los abonos normales ni las demás cuotas':c.k==='ok'?'Está pagada con abonos: para cambiarla quita o edita su abono aquí abajo («Abonos de esta cuota»)':'Ya está pendiente';
-  const dR=c.np?'Ya está marcada como no pagó':c.k==='ok'?'Ya está pagada':'No paga ni la cuota ni el interés: queda en rojo y su interés se suma a la próxima cuota (si ya venía acumulado, se acumula)';
+  const dR=c.np?'Ya está marcada como no pagó':c.k==='ok'?'Ya está pagada':'No paga ni la cuota ni el interés: queda en rojo, su interés se suma a la próxima cuota y se agrega una cuota al final';
   const B=[['ok','✅ Pagada','#059669',dP],['late','💰 Pago de interés','#d97706',dV],['pend','🔵 Pendiente','#2563eb',dN],['np','🔴 No pagó (ni cuota ni interés)','#dc2626',dR]];
   $('ovb').innerHTML=abCard(l,c)+B.map(([v,t,col,d])=>`<button style="width:100%;margin-top:6px;background:${col};text-align:left;line-height:1.25" onclick="setOv('${id}',${n},'${v}')">${t}<br><small style="font-weight:400;opacity:.95">${d}</small></button>`).join('');
   const al=alloc(l),slot=n-1,DL=payDeltas(l);
@@ -661,7 +664,7 @@ function markCore(l,n,v){            // aplica Pagada / Pago de interés / Pendi
   if(v==='np'){
     if(hadNp)msg='La cuota ya está marcada como no pagó';
     else if(c.k==='ok')msg='La cuota ya está pagada';
-    else{l.payments=pls;l.ov={...(l.ov||{}),[n]:'np'};amt=sched(l)[n-1].npAdd;msg='Cuota '+n+': no pagó. Se suman '+cop(amt)+' de interés a la próxima cuota'}
+    else{l.payments=pls;l.ov={...(l.ov||{}),[n]:'np'};amt=sched(l)[n-1].npAdd;msg='Cuota '+n+': no pagó. Se suman '+cop(amt)+' de interés a la próxima cuota y se agrega una cuota al final'}
   }
   else if(v==='pend'){l.payments=pls;msg=plan.any||hadNp?'Cuota '+n+' vuelve a pendiente':c.k==='ok'?'Está pagada con abonos: quita o edita su abono en «Abonos de esta cuota»':'Ya está pendiente'}
   else if(v==='ok'){
@@ -746,10 +749,10 @@ function hist(id){
   const l=loans.find(x=>x.id===id),s=st(l);
   $('hn').textContent=l.clientName;$('hs').textContent=`${l.clientPhone} · Inicio ${l.startDate} · Interés ${rt(l)}% mensual (${cop(l.totalAmount-l.principal)}) · Mi ganancia ${pp(l)}% = ${cop((l.totalAmount-l.principal)*pp(l)/100)}`;
   $('hb').innerHTML=`<div class="grid"><div class="card k"><span>Capital</span><b>${cop(l.principal)}</b></div>
-    <div class="card k"><span>Total</span><b>${cop(l.totalAmount)}</b></div><div class="card k"><span>Saldo</span><b>${cop(s.rem)}</b></div><div class="card k" style="background:#dcfce7"><span>Total pagado (con intereses)</span><b>${cop(s.paid+s.ixp)}</b></div></div>`;
+    <div class="card k"><span>Total</span><b>${cop(l.totalAmount+s.plus)}</b></div><div class="card k"><span>Saldo</span><b>${cop(s.rem)}</b></div><div class="card k" style="background:#dcfce7"><span>Total pagado (con intereses)</span><b>${cop(s.paid+s.ixp)}</b></div></div>`;
   $('hnotes').innerHTML=l.notes?`<div class="card" style="margin:10px 0;background:#fffbeb">📝 <b>Notas</b><div style="white-space:pre-wrap;margin-top:4px">${esc(l.notes)}</div></div>`:'';
   $('hc').innerHTML=sched(l).map(c=>`<div class="card sp" style="margin-bottom:6px;cursor:pointer" onclick="ovModal('${l.id}',${c.n})"><div><b>Cuota ${c.n}/${tot(l)}</b> · ${c.date}${c.extra?' <span class="sm">(cuota extra)</span>':''}
-    <div class="sm">${c.int?'Su valor '+cop(c.amt)+' pasó a una cuota nueva al final':c.np?'No pagó: '+cop(c.npAdd)+' de interés se sumaron a la cuota '+c.npTo:c.split?'Faltaron '+cop(c.split)+': pasaron '+(c.splitTo?'a la cuota '+c.splitTo:'a una cuota nueva al final'):cop(c.k==='ok'?c.amt:c.rest)+(c.part?' · abonado '+cop(c.part):'')}</div></div><div style="text-align:right">${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés pagado ${cop(c.ip)}${c.man?' ✎':''}</span>`:`<span class="pill ${CBL(c)[0]}">${CBL(c)[1]}${c.man?' ✎':''}</span>`}</div></div>`).join('');
+    <div class="sm">${c.int?'Su valor '+cop(c.amt)+' pasó a una cuota nueva al final':c.np?'No pagó: '+cop(c.npAdd)+' de interés se sumaron a la cuota '+c.npTo+' y se agregó una cuota al final':c.split?'Faltaron '+cop(c.split)+': pasaron '+(c.splitTo?'a la cuota '+c.splitTo:'a una cuota nueva al final'):cop(c.k==='ok'?c.amt:c.rest)+(c.part?' · abonado '+cop(c.part):'')}</div></div><div style="text-align:right">${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés pagado ${cop(c.ip)}${c.man?' ✎':''}</span>`:`<span class="pill ${CBL(c)[0]}">${CBL(c)[1]}${c.man?' ✎':''}</span>`}</div></div>`).join('');
   const ps=(l.payments||[]).slice().reverse(),DL=payDeltas(l);
   $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${DL[p.id]?`<span class="pill" style="background:#fee2e2;color:#b91c1c">residuo ${DL[p.id]>0?'+':'−'}${cop(Math.abs(DL[p.id]))}</span>`:''} ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''} <span class="sm">${esc(p.method)}${p.man?' ✎':''}</span>
     <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div></div>`).join('')
