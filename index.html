@@ -1073,20 +1073,28 @@ function walRender(){
       ${pen>0.5?`<button class="s" style="width:100%;margin-top:10px" onclick="markMonth('${k}')">Marcar todo el mes como retirado</button>`:''}</div>`:''}</div>`}).join('')
     :'<p class="sm">Aún no hay ganancia cobrada.</p>';
 }
-function wdDetail(type,month,useRange){       // detalle por cliente y cuota
-  const W=wal(),RG=useRange?perRange():{A:'0000-00-00',B:'9999-99-99'},L=W.E.filter(e=>e.date>=RG.A&&e.date<=RG.B&&(!month||e.k===month)&&(type==='all'||(type==='done'?!!wd[e.id]:!wd[e.id])));
+let WDS={type:'all',month:null,useRange:false},WDO=new Set();
+function wdDetail(type,month,useRange){       // detalle por cliente y cuota (con buscador por nombre y flechita por cliente)
+  WDS={type,month,useRange};WDO=new Set();
+  $('wdt').textContent=type==='done'?'Mi ganancia cobrada (retirada)':type==='pend'?'Pendiente por retirar':(month?'Ganancia de '+mname(month):'Toda la ganancia generada');
+  $('wds').innerHTML=`<input id="wdq" type="search" placeholder="🔍 Buscar cliente por nombre" oninput="wdDraw()" style="width:100%;margin:0 0 8px"><div id="wdsum"></div>`;
+  wdDraw();open_('mWd');
+}
+function wdTog(n){WDO.has(n)?WDO.delete(n):WDO.add(n);const y=$('wdl').scrollTop;wdDraw();$('wdl').scrollTop=y}
+function wdDraw(){
+  const {type,month,useRange}=WDS,W=wal(),RG=useRange?perRange():{A:'0000-00-00',B:'9999-99-99'},nz=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(),q=nz($('wdq')&&$('wdq').value);
+  const L=W.E.filter(e=>e.date>=RG.A&&e.date<=RG.B&&(!month||e.k===month)&&(type==='all'||(type==='done'?!!wd[e.id]:!wd[e.id]))&&(!q||nz(e.name).includes(q)));
   const tot=L.reduce((a,e)=>a+e.g,0),byC={};
   L.forEach(e=>(byC[e.name]=byC[e.name]||[]).push(e));
-  $('wdt').textContent=type==='done'?'Mi ganancia cobrada (retirada)':type==='pend'?'Pendiente por retirar':(month?'Ganancia de '+mname(month):'Toda la ganancia generada');
-  $('wds').innerHTML=`${L.length} pago${L.length===1?'':'s'} · Total <b>${cop(tot)}</b>`;
-  $('wdl').innerHTML=L.length?Object.keys(byC).sort().map(n=>{
-    const A=byC[n].sort((a,b)=>a.date<b.date?1:-1);
-    return `<div class="card" style="margin-bottom:8px"><div class="sp"><b>${esc(n)}</b><b>${cop(A.reduce((a,e)=>a+e.g,0))}</b></div>
-      ${A.map(e=>`<div class="sp" style="margin-top:6px;border-top:1px solid var(--b);padding-top:6px"><div><div>${esc(e.lab)}</div>
+  const ns=Object.keys(byC).sort((a,b)=>a.localeCompare(b));
+  $('wdsum').innerHTML=`${ns.length} cliente${ns.length===1?'':'s'} · ${L.length} pago${L.length===1?'':'s'} · Total <b>${cop(tot)}</b>`;
+  $('wdl').innerHTML=L.length?ns.map(n=>{
+    const A=byC[n].sort((a,b)=>a.date<b.date?1:-1),op=!!q||WDO.has(n),k=JSON.stringify(n).replace(/"/g,'&quot;');
+    return `<div class="card" style="margin-bottom:8px"><div class="sp" style="cursor:pointer" onclick="wdTog(${k})"><b>${op?'▾':'▸'} ${esc(n)}</b><b>${cop(A.reduce((a,e)=>a+e.g,0))}</b></div>
+      ${op?A.map(e=>`<div class="sp" style="margin-top:6px;border-top:1px solid var(--b);padding-top:6px"><div><div>${esc(e.lab)}</div>
       <div class="sm">Pago del ${e.date}${wd[e.id]?' · retirado el '+wd[e.id].date:' · pendiente'}</div></div>
-      <span style="font-weight:700;color:${wd[e.id]?'#059669':'#dc2626'}">${cop(e.g)}</span></div>`).join('')}</div>`}).join('')
+      <span style="font-weight:700;color:${wd[e.id]?'#059669':'#dc2626'}">${cop(e.g)}</span></div>`).join(''):`<div class="sm">${A.length} cuota${A.length===1?'':'s'} · toca para ver</div>`}</div>`}).join('')
     :'<p class="sm">No hay movimientos para mostrar.</p>';
-  open_('mWd');
 }
 function toggleWd(id){if(wd[id])delete wd[id];else wd[id]={date:today()};keepWd();render();walRender();pushWd()}
 let WOP={};function walTog(key,v){WOP[key]=!!v;walRender()}
@@ -1168,7 +1176,7 @@ function perCalc(){
   const {A,B,label}=perRange(),all=per.t==='all',inR=d=>d>=A&&d<=B,rows=[];
   loans.forEach(l=>{
     const T=l.totalAmount,I=T-l.principal,g=pp(l)/100,ratio=T>0?l.principal/T:1,s=st(l);
-    const r={l,lentAll:inR(l.startDate)?l.principal:0,lent:all?(s.label!=='paid'?l.principal:0):(inR(l.startDate)?l.principal:0),started:inR(l.startDate)?1:0,cobCap:0,cobInt:0,pxRest:0,pxCap:0,pxInt:0,n:0};
+    const r={l,lentAll:inR(l.startDate)?l.principal:0,lent:all?(s.label!=='paid'?l.principal:0):(inR(l.startDate)?l.principal:0),started:inR(l.startDate)?1:0,cobCap:0,cobInt:0,pxRest:0,pxCap:0,pxInt:0,n:0,cl:[]};
     let cum=0;
     (l.payments||[]).slice().sort(byDate).forEach(p=>{
       let ii,cp;
@@ -1176,7 +1184,7 @@ function perCalc(){
       else{const a=Math.min(T,cum);cum+=Number(p.amount);const b=Math.min(T,cum);ii=T>0?(b-a)*I/T:0;cp=(b-a)-ii}
       if(inR(p.date)){r.cobInt+=ii;r.cobCap+=cp}
     });
-    sched(l).forEach(c=>{if(c.k!=='ok'&&inR(c.date)){r.pxRest+=c.rest;r.pxCap+=c.rest*ratio;r.pxInt+=c.rest*(1-ratio);r.n++}});
+    sched(l).forEach(c=>{if(c.k!=='ok'&&inR(c.date)){r.pxRest+=c.rest;r.pxCap+=c.rest*ratio;r.pxInt+=c.rest*(1-ratio);r.n++;r.cl.push('cuota '+c.n+' ('+c.date.slice(5)+') '+cop(c.rest))}});
     r.pxG=r.pxInt*g;rows.push(r);
   });
   const sum=k=>rows.reduce((a,r)=>a+r[k],0),W=wal().E.filter(e=>inR(e.date));
@@ -1189,7 +1197,7 @@ function perCalc(){
     7:'Mi ganancia cobrada',8:'Mi ganancia por cobrar',9:'Mi ganancia pendiente por retirar 👆',10:all?'Préstamos realizados':'Préstamos del periodo'};
   const items={
     1:rows.filter(r=>r.lent>0.5).sort((a,b)=>byLoanDate(a.l,b.l)).map(r=>({name:r.l.clientName,v:r.lent,sub:`Prestado el ${r.l.startDate} · total a pagar ${cop(r.l.totalAmount)}`})),
-    3:rows.filter(r=>(capOnly?r.pxCap:r.pxRest)>0.5).map(r=>({name:r.l.clientName,v:capOnly?r.pxCap:r.pxRest,sub:`${r.n} cuota${r.n===1?'':'s'} sin pagar con fecha en el periodo${capOnly?' · parte de capital':' · '+cop(r.pxCap)+' capital + '+cop(r.pxInt)+' interés'}`})),
+    3:rows.filter(r=>(capOnly?r.pxCap:r.pxRest)>0.5).map(r=>({name:r.l.clientName,v:capOnly?r.pxCap:r.pxRest,sub:`${r.n} cuota${r.n===1?'':'s'} sin pagar con fecha en el periodo: ${r.cl.join(', ')}${capOnly?' · de ese valor, capital '+cop(r.pxCap)+' (el resto es interés)':' · '+cop(r.pxCap)+' capital + '+cop(r.pxInt)+' interés'}`})),
     5:rows.filter(r=>(capOnly?r.cobCap:r.cobInt)>0.5).map(r=>({name:r.l.clientName,v:capOnly?r.cobCap:r.cobInt,sub:capOnly?'Parte de capital de los pagos hechos en el periodo':'Parte de interés de los pagos hechos en el periodo (incluye pagos de solo interés)'})),
     6:rows.filter(r=>(capOnly?r.pxCap+r.cobCap:r.pxInt)>0.5).map(r=>({name:r.l.clientName,v:capOnly?r.pxCap+r.cobCap:r.pxInt,sub:capOnly?`Cobrado ${cop(r.cobCap)} + por cobrar ${cop(r.pxCap)}`:'Interés de las cuotas sin pagar con fecha en el periodo'})),
     8:rows.filter(r=>r.pxG>0.5).map(r=>({name:r.l.clientName,v:r.pxG,sub:`${pp(r.l)}% del interés por cobrar (${cop(r.pxInt)})`})),
@@ -1240,7 +1248,7 @@ function kpiP(n){
   if(n===5&&capOnly)return kpiCap();
   const C=perCalc(),rows=C.items[n]||[],tot=rows.reduce((a,r)=>a+r.v,0);
   $('wdt').textContent=C.lab[n]+(C.all?'':' · '+C.label);
-  $('wds').innerHTML=`${capOnly?'Solo capital. ':''}${C.all?'Todo el tiempo.':C.label+'.'}<br>${rows.length} préstamo${rows.length===1?'':'s'} · Total <b>${cop(tot)}</b>`;
+  $('wds').innerHTML=`${capOnly?'Solo capital. ':''}${C.all?'Todo el tiempo.':C.label+'.'}<br>${rows.length} préstamo${rows.length===1?'':'s'} · Total <b>${cop(tot)}</b>${capOnly&&n===3?'<br>Cuotas por cobrar del periodo (como en el calendario): <b>'+cop(C.rows.reduce((a,r)=>a+r.pxRest,0))+'</b>':''}`;
   $('wdl').innerHTML=rows.length?rows.sort((a,b)=>b.v-a.v).map(r=>`<div class="card" style="margin-bottom:8px"><div class="sp"><b>${esc(r.name)}</b><b>${cop(r.v)}</b></div><div class="sm">${esc(r.sub)}</div></div>`).join(''):'<p class="sm">No hay nada para mostrar en este periodo.</p>';
   open_('mWd');
 }
