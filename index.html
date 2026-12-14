@@ -1143,11 +1143,14 @@ let per={t:'all',off:0},capOnly=false;
 try{const o=JSON.parse(LS('cg_per')||'null');if(o){per=o.per||per;capOnly=!!o.cap}}catch(e){}
 const keepPer=()=>{try{SV('cg_per',JSON.stringify({per,cap:capOnly}))}catch(e){}};
 function perRange(){
-  const now=new Date(),y0=now.getFullYear(),m0=now.getMonth(),h0=now.getDate()>15?1:0,ld=(y,m)=>new Date(y,m+1,0).getDate(),mn=m=>new Date(2000,m,1).toLocaleDateString('es-CO',{month:'long'});
+  const now=new Date(),y0=now.getFullYear(),m0=now.getMonth(),h0=now.getDate()>=30?1:now.getDate()>=15?0:-1,ld=(y,m)=>new Date(y,m+1,0).getDate(),mn=m=>new Date(2000,m,1).toLocaleDateString('es-CO',{month:'long'});
   if(per.t==='y'){const y=y0+per.off;return{A:y+'-01-01',B:y+'-12-31',label:'Año '+y}}
   if(per.t==='m'){const i=y0*12+m0+per.off,y=Math.floor(i/12),m=i%12;return{A:`${y}-${p2(m+1)}-01`,B:`${y}-${p2(m+1)}-${p2(ld(y,m))}`,label:mn(m)+' '+y}}
   if(per.t==='q'){const i=y0*24+m0*2+h0+per.off,y=Math.floor(i/24),m=Math.floor((i%24)/2),h=i%2;
-    return h?{A:`${y}-${p2(m+1)}-16`,B:`${y}-${p2(m+1)}-${p2(ld(y,m))}`,label:`Quincena 16-${ld(y,m)} ${mn(m)} ${y}`}:{A:`${y}-${p2(m+1)}-01`,B:`${y}-${p2(m+1)}-15`,label:`Quincena 1-15 ${mn(m)} ${y}`}}
+    // Quincenas: del 15 al 29, y del 30 al 14 del mes siguiente (si el mes no tiene día 30, la segunda empieza el 1 del siguiente)
+    const ny=m===11?y+1:y,nm=(m+1)%12;
+    return h?{A:ld(y,m)>=30?`${y}-${p2(m+1)}-30`:`${ny}-${p2(nm+1)}-01`,B:`${ny}-${p2(nm+1)}-14`,label:`Quincena ${ld(y,m)>=30?'30 '+mn(m):'1 '+mn(nm)} - 14 ${mn(nm)} ${ny}`}
+      :{A:`${y}-${p2(m+1)}-15`,B:`${y}-${p2(m+1)}-${p2(Math.min(29,ld(y,m)))}`,label:`Quincena 15-${Math.min(29,ld(y,m))} ${mn(m)} ${y}`}}
   return{A:'0000-00-00',B:'9999-99-99',label:'Todo el tiempo'};
 }
 function perSet(t){per={t,off:0};keepPer();render()}
