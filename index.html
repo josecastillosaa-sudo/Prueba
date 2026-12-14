@@ -50,6 +50,7 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
 #kpis>.k[data-k="7"]{background:#fce7f3;border-color:#fbcfe8}
 #kpis>.k[data-k="8"]{background:#ffedd5;border-color:#fed7aa}
 #kpis>.k[data-k="9"]{background:#ecfccb;border-color:#d9f99d}
+#kpis>.k[data-k="11"]{background:#dcfce7;border-color:#bbf7d0}
 #kpis>.k[data-k="10"]{background:#f1f5f9;border-color:#e2e8f0}
 body.locked>header,body.locked>main{visibility:hidden}
 #lock label{text-align:left;color:#94a3b8}
@@ -71,11 +72,11 @@ body.locked>header,body.locked>main{visibility:hidden}
 
 <main>
   <div id="alert"></div>
-  <div class="card" style="cursor:pointer;background:#dcfce7;border:1px solid #86efac;margin-bottom:10px" onclick="kpiNext()">
+  <div class="card" id="knxc" style="cursor:pointer;background:#dcfce7;border:1px solid #86efac;margin-bottom:10px" onclick="kpiNext()">
     <div class="sm" style="color:#166534" id="knxl">📅 Próximo a cobrar</div>
     <b id="knx" style="font-size:26px;display:block;margin-top:2px">$0</b><div class="sm" id="knxd" style="color:#166534"></div></div>
   <div id="perbar"></div>
-  <p class="sm" style="margin:0 0 6px">Toca una casilla para ver de dónde sale cada cantidad.</p>
+  <div class="sp" style="margin:0 0 6px;align-items:center"><span class="sm">Toca una casilla para ver de dónde sale cada cantidad.</span><button type="button" onclick="khOpen()" style="padding:6px 10px;background:#e2e8f0;color:#334155;white-space:nowrap">👁 Casillas</button></div>
   <div class="grid" id="kpis">
     <div class="card k" style="cursor:pointer" onclick="kpi(1)" data-k="1"><span>Capital en la calle</span><b id="k1">$0</b></div>
     <div class="card k" style="cursor:pointer" onclick="kpi(2)" data-k="2"><span>Préstamos activos</span><b id="k2">0</b></div>
@@ -85,6 +86,7 @@ body.locked>header,body.locked>main{visibility:hidden}
     <div class="card k" style="cursor:pointer" onclick="kpi(7)" data-k="7"><span>Mi ganancia cobrada</span><b id="k7">$0</b></div>
     <div class="card k" style="cursor:pointer" onclick="kpi(8)" data-k="8"><span>Mi ganancia por cobrar</span><b id="k8">$0</b></div>
     <div class="card k" style="cursor:pointer" onclick="kpi(9)" data-k="9"><span>Mi ganancia pendiente por retirar 👆</span><b id="k9">$0</b></div>
+    <div class="card k" style="cursor:pointer" onclick="kpi(11)" data-k="11"><span>Cuotas cobradas (con interés)</span><b id="k11">$0</b></div>
     <div class="card k" style="cursor:pointer" onclick="kpi(10)" data-k="10"><span>Préstamos realizados</span><b id="k10">0</b></div>
   </div>
   <div style="margin-top:12px"><input id="q" placeholder="Buscar cliente o teléfono…" oninput="render()"></div>
@@ -1176,44 +1178,60 @@ function perCalc(){
   const {A,B,label}=perRange(),all=per.t==='all',inR=d=>d>=A&&d<=B,rows=[];
   loans.forEach(l=>{
     const T=l.totalAmount,I=T-l.principal,g=pp(l)/100,ratio=T>0?l.principal/T:1,s=st(l);
-    const r={l,lentAll:inR(l.startDate)?l.principal:0,lent:all?(s.label!=='paid'?l.principal:0):(inR(l.startDate)?l.principal:0),started:inR(l.startDate)?1:0,cobCap:0,cobInt:0,pxRest:0,pxCap:0,pxInt:0,n:0,cl:[]};
+    const r={l,lentAll:inR(l.startDate)?l.principal:0,lent:all?(s.label!=='paid'?l.principal:0):(inR(l.startDate)?l.principal:0),started:inR(l.startDate)?1:0,cobCap:0,cobInt:0,pxRest:0,pxCap:0,pxInt:0,n:0,cl:[],cn:0};
     let cum=0;
     (l.payments||[]).slice().sort(byDate).forEach(p=>{
       let ii,cp;
       if(p.kind==='interes'){ii=Number(p.amount);cp=0}
       else{const a=Math.min(T,cum);cum+=Number(p.amount);const b=Math.min(T,cum);ii=T>0?(b-a)*I/T:0;cp=(b-a)-ii}
-      if(inR(p.date)){r.cobInt+=ii;r.cobCap+=cp}
+      if(inR(p.date)){r.cobInt+=ii;r.cobCap+=cp;r.cn++}
     });
     sched(l).forEach(c=>{if(c.k!=='ok'&&inR(c.date)){r.pxRest+=c.rest;r.pxCap+=c.rest*ratio;r.pxInt+=c.rest*(1-ratio);r.n++;r.cl.push('cuota '+c.n+' ('+c.date.slice(5)+') '+cop(c.rest))}});
     r.pxG=r.pxInt*g;rows.push(r);
   });
   const sum=k=>rows.reduce((a,r)=>a+r[k],0),W=wal().E.filter(e=>inR(e.date));
   const V={1:sum('lent'),3:capOnly?sum('pxCap'):sum('pxRest'),5:capOnly?sum('cobCap'):sum('cobInt'),6:capOnly?sum('pxCap')+sum('cobCap'):sum('pxInt'),
-    7:W.filter(e=>wd[e.id]).reduce((a,e)=>a+e.g,0),8:sum('pxG'),9:W.filter(e=>!wd[e.id]).reduce((a,e)=>a+e.g,0),10:sum('started')};
+    7:W.filter(e=>wd[e.id]).reduce((a,e)=>a+e.g,0),8:sum('pxG'),9:W.filter(e=>!wd[e.id]).reduce((a,e)=>a+e.g,0),10:sum('started'),11:sum('cobCap')+sum('cobInt')};
   ensureCaps();const apList=caps.filter(x=>inR(x.date));
   if(capOnly)V[5]=apList.reduce((a,x)=>a+Number(x.amount),0)+sum('cobCap')-sum('lentAll');   // Capital = ingresado + cobrado − prestado
   const sfx=all?'':' · '+label;
   const lab={1:all?'Capital en la calle':'Capital prestado',3:capOnly?'Capital por cobrar':'Por cobrar',5:capOnly?'Capital':'Interés ganado',6:capOnly?'Capital del periodo (cobrado + por cobrar)':'Interés proyectado',
-    7:'Mi ganancia cobrada',8:'Mi ganancia por cobrar',9:'Mi ganancia pendiente por retirar 👆',10:all?'Préstamos realizados':'Préstamos del periodo'};
+    7:'Mi ganancia cobrada',8:'Mi ganancia por cobrar',9:'Mi ganancia pendiente por retirar 👆',10:all?'Préstamos realizados':'Préstamos del periodo',11:'Cuotas cobradas (con interés)'};
   const items={
     1:rows.filter(r=>r.lent>0.5).sort((a,b)=>byLoanDate(a.l,b.l)).map(r=>({name:r.l.clientName,v:r.lent,sub:`Prestado el ${r.l.startDate} · total a pagar ${cop(r.l.totalAmount)}`})),
     3:rows.filter(r=>(capOnly?r.pxCap:r.pxRest)>0.5).map(r=>({name:r.l.clientName,v:capOnly?r.pxCap:r.pxRest,sub:`${r.n} cuota${r.n===1?'':'s'} sin pagar con fecha en el periodo: ${r.cl.join(', ')}${capOnly?' · de ese valor, capital '+cop(r.pxCap)+' (el resto es interés)':' · '+cop(r.pxCap)+' capital + '+cop(r.pxInt)+' interés'}`})),
     5:rows.filter(r=>(capOnly?r.cobCap:r.cobInt)>0.5).map(r=>({name:r.l.clientName,v:capOnly?r.cobCap:r.cobInt,sub:capOnly?'Parte de capital de los pagos hechos en el periodo':'Parte de interés de los pagos hechos en el periodo (incluye pagos de solo interés)'})),
     6:rows.filter(r=>(capOnly?r.pxCap+r.cobCap:r.pxInt)>0.5).map(r=>({name:r.l.clientName,v:capOnly?r.pxCap+r.cobCap:r.pxInt,sub:capOnly?`Cobrado ${cop(r.cobCap)} + por cobrar ${cop(r.pxCap)}`:'Interés de las cuotas sin pagar con fecha en el periodo'})),
     8:rows.filter(r=>r.pxG>0.5).map(r=>({name:r.l.clientName,v:r.pxG,sub:`${pp(r.l)}% del interés por cobrar (${cop(r.pxInt)})`})),
+    11:rows.filter(r=>r.cobCap+r.cobInt>0.5).map(r=>({name:r.l.clientName,v:r.cobCap+r.cobInt,sub:`${r.cn} pago${r.cn===1?'':'s'} cobrado${r.cn===1?'':'s'}${all?'':' en el periodo'} · capital ${cop(r.cobCap)} + interés ${cop(r.cobInt)}`})),
     10:rows.filter(r=>r.started).sort((a,b)=>byLoanDate(a.l,b.l)).map(r=>({name:r.l.clientName,v:r.l.principal,sub:`Prestado el ${r.l.startDate}`}))};
   return{V,lab,items,label,all,sfx,rows,apList};
 }
+/* ---------- Elegir qué casillas se ven en la pantalla principal ---------- */
+let KH=new Set();try{KH=new Set(JSON.parse(LS('cg_kh')||'[]'))}catch(e){}
+const KN=[['nx','📅 Próximo a cobrar'],['1','Capital prestado / en la calle'],['2','Préstamos activos'],['3','Por cobrar'],['5','Interés ganado'],['6','Interés proyectado'],['11','Cuotas cobradas (con interés)'],['7','Mi ganancia cobrada'],['8','Mi ganancia por cobrar'],['9','Mi ganancia pendiente por retirar'],['10','Préstamos realizados / del periodo']];
+function khApply(){const c=$('knxc');if(c)c.style.display=KH.has('nx')?'none':'';render()}
+function khSave(){try{SV('cg_kh',JSON.stringify([...KH]))}catch(e){}}
+function khTog(k,v){v?KH.delete(k):KH.add(k);khSave();khApply();khOpen(1)}
+function khOnly(k){KH=new Set(KN.map(x=>x[0]).filter(x=>x!==k));khSave();khApply();khOpen(1)}
+function khAll(){KH=new Set();khSave();khApply();khOpen(1)}
+function khOpen(keep){
+  $('wdt').textContent='👁 Casillas de la pantalla principal';
+  $('wds').innerHTML='Marca las que quieres ver; las demás quedan ocultas. «Solo esta» deja una sola.';
+  $('wdl').innerHTML=`<button class="s" style="width:100%;margin-bottom:8px" onclick="khAll()">Mostrar todas</button>`+KN.map(([k,t])=>`<div class="card sp" style="margin-bottom:6px;align-items:center"><label style="display:flex;gap:10px;align-items:center;margin:0;flex:1"><input type="checkbox" ${KH.has(k)?'':'checked'} onchange="khTog('${k}',this.checked)" style="width:22px;height:22px;margin:0"> ${t}</label><button type="button" class="l" onclick="khOnly('${k}')" style="padding:4px 8px;font-size:12px">Solo esta</button></div>`).join('');
+  if(!keep)open_('mWd');
+}
 function perApply(){
-  perUI();
-  const dflt={1:'Capital en la calle',3:'Por cobrar',5:'Interés ganado',6:'Interés proyectado',7:'Mi ganancia cobrada',8:'Mi ganancia por cobrar',9:'Mi ganancia pendiente por retirar 👆',10:'Préstamos realizados'};
-  const on=per.t!=='all'||capOnly,C=on?perCalc():null;
+  perUI();const nxc=$('knxc');if(nxc)nxc.style.display=KH.has('nx')?'none':'';
+  const dflt={1:'Capital en la calle',3:'Por cobrar',5:'Interés ganado',6:'Interés proyectado',7:'Mi ganancia cobrada',8:'Mi ganancia por cobrar',9:'Mi ganancia pendiente por retirar 👆',10:'Préstamos realizados',11:'Cuotas cobradas (con interés)'};
+  const on=per.t!=='all'||capOnly,C=(on||!KH.has('11'))?perCalc():null;
   Object.keys(dflt).forEach(k=>{
     const card=document.querySelector(`#kpis [data-k="${k}"]`);if(!card)return;
     card.querySelector('span').textContent=on?C.lab[k]:dflt[k];
     card.style.display=(capOnly&&(k==='7'||k==='8'||k==='9'))?'none':'';
-    if(on&&C.V[k]!=null)$('k'+k).textContent=k==='10'?C.V[k]:cop(C.V[k]);
+    if((on||k==='11')&&C&&C.V[k]!=null)$('k'+k).textContent=k==='10'?C.V[k]:cop(C.V[k]);
   });
+  document.querySelectorAll('#kpis>.k').forEach(c=>{if(KH.has(c.dataset.k))c.style.display='none';else if(c.dataset.k==='2'||!(capOnly&&['7','8','9'].includes(c.dataset.k)))c.style.display=''});   // las que el usuario ocultó (incluye «Préstamos activos»)
 }
 function ensureCaps(){               // el antiguo "capital inicial" pasa a ser el primer aporte
   if(cap0>0){caps.push({id:uid(),amount:cap0,date:today(),note:'Capital inicial'});cap0=0;keepCap0();keepCaps();pushCaps();pushCap0()}
@@ -1256,7 +1274,7 @@ function kpiP(n){
 function kpi(n){
   if(n===7)return wdDetail('done',null,1);
   if(n===9)return wdDetail('pend',null,1);
-  if((per.t!=='all'||capOnly)&&n!==2)return kpiP(n);
+  if(((per.t!=='all'||capOnly)&&n!==2)||n===11)return kpiP(n);
   const R=loans.map(l=>({l,f:fig(l)}));let title,note,rows=[];
   const add=(x,v,sub)=>{if(v>0.5||n===2||n===10)rows.push({name:x.l.clientName,v,sub})};
   R.forEach(x=>{const l=x.l,f=x.f;
