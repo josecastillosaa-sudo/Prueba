@@ -1273,9 +1273,15 @@ function cgBody(t,items,mk){         // items:[{date,v,h}] · mk(items) → html
   if(!items.length)return '';
   if(m==='all')return chips+mk(items);
   const G=new Map();items.forEach(x=>{const [k,l]=gKey(x.date,m);if(!G.has(k))G.set(k,{l,it:[]});G.get(k).it.push(x)});
-  return chips+[...G.keys()].sort().reverse().map(k=>{const g=G.get(k);
-    return `<div class="sp" style="margin:10px 0 6px;padding:5px 10px;background:#e2e8f0;border-radius:8px"><b>${esc(g.l.charAt(0).toUpperCase()+g.l.slice(1))}</b><b>${cop(g.it.reduce((a,x)=>a+x.v,0))}</b></div>`+mk(g.it)}).join('');
+  const ks=[...G.keys()].sort(),ck=t+'|'+m;                                   // un solo periodo a la vez, con ◀ ▶ para pasar al anterior / siguiente
+  let i=ks.indexOf(CGK[ck]);if(i<0)i=ks.length-1;
+  if(CGK[ck+'#d']){i=Math.max(0,Math.min(ks.length-1,i+CGK[ck+'#d']));delete CGK[ck+'#d']}
+  CGK[ck]=ks[i];
+  const g=G.get(ks[i]),ab=(d,dis,tx)=>`<button type="button" data-t="${es}" onclick="cgNav(this.dataset.t,${d})" ${dis?'disabled':''} style="padding:6px 14px;background:#e2e8f0;color:#334155;${dis?'opacity:.35':''}">${tx}</button>`;
+  return chips+`<div class="sp" style="margin:6px 0;align-items:center;gap:6px">${ab(-1,i===0,'◀')}<div style="text-align:center;flex:1"><b>${esc(g.l.charAt(0).toUpperCase()+g.l.slice(1))}</b><div class="sm">${cop(g.it.reduce((a,x)=>a+x.v,0))} · ${i+1} de ${ks.length}</div></div>${ab(1,i===ks.length-1,'▶')}</div>`+mk(g.it);
 }
+const CGK={};
+function cgNav(t,d){CGK[t+'|'+(CG[t]||'all')+'#d']=d;cgSet(t,CG[t]||'all')}
 const CSO=new Set();function capTog(t){CSO.has(t)?CSO.delete(t):CSO.add(t);const y=$('wdl').scrollTop;kpiCap();$('wdl').scrollTop=y}
 function kpiCap(){                   // detalle de la casilla "Capital": aportes + cobrado − prestado
   if(!$('mWd').classList.contains('on'))CSO.clear();   // al abrir la ventana, los bloques arrancan cerrados
