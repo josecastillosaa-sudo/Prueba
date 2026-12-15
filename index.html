@@ -1261,7 +1261,7 @@ function kpiCap(){                   // detalle de la casilla "Capital": aportes
   const C=perCalc(),R=C.rows,cob=R.filter(r=>r.cumCap+r.cumInt>0.5),len=R.filter(r=>r.cumLent>0.5),ap=C.apList;
   const si=ap.reduce((a,x)=>a+Number(x.amount),0),sc=cob.reduce((a,r)=>a+r.cumCap+r.cumInt,0),sl=len.reduce((a,r)=>a+r.cumLent,0),sr=C.retList.reduce((a,x)=>a+Number(x.amount),0),sg=C.gOut.reduce((a,e)=>a+e.g,0),tot=si+sc-sl-sr-sg;
   $('wdt').textContent='Monto disponible'+(C.all?'':' · '+C.label);
-  $('wds').innerHTML=`${C.all?'Todo el tiempo.':C.label+'.'} Monto disponible acumulado hasta el final del periodo = capital ingresado + cuotas cobradas (con interés) − préstamos entregados − retiros − ganancia retirada (la ganancia invertida se queda).<br>Total <b>${cop(tot)}</b>`;
+  $('wds').innerHTML=`${C.all?'Todo el tiempo.':C.label+'.'} Monto disponible acumulado hasta el final del periodo = capital ingresado + cuotas cobradas (con interés) − préstamos entregados − retiros (incluye la ganancia retirada; la ganancia invertida se queda).<br>Total <b>${cop(tot)}</b>`;
   const sec=(t,v,sign,body)=>{const shut=!CSO.has(t);   // cada bloque se puede ocultar o ver con su flechita
     return `<div class="sp" style="margin:12px 0 6px;padding:6px 10px;background:${sign>0?'#dcfce7':'#fee2e2'};border-radius:8px;cursor:pointer" onclick="capTog(this.dataset.t)" data-t="${esc(t)}"><b>${shut?'▸':'▾'} ${t}</b><b>${sign>0?'+':'−'}${cop(v)}</b></div>`+(shut?'':(body||'<p class="sm">Nada en este periodo.</p>'))};
   const card=(n,v,sub)=>`<div class="card" style="margin-bottom:6px"><div class="sp"><b>${esc(n)}</b><b>${cop(v)}</b></div><div class="sm">${esc(sub)}</div></div>`;
@@ -1276,11 +1276,10 @@ function kpiCap(){                   // detalle de la casilla "Capital": aportes
   const rH=C.retList.slice().sort((a,b)=>a.date<b.date?1:-1).map(x=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(x.amount)}</b><div class="sm">${x.date}${x.note?' · '+esc(x.note):''}</div></div><button class="l" onclick="retDel('${x.id}')">🗑</button></div>`).join('');
   $('wdl').innerHTML=form+rf+sec('Capital ingresado',si,1,apH)
     +sec('Cuotas cobradas (con interés)',sc,1,cob.sort((a,b)=>(b.cumCap+b.cumInt)-(a.cumCap+a.cumInt)).map(r=>card(r.l.clientName,r.cumCap+r.cumInt,'Pagos recibidos: capital '+cop(r.cumCap)+' + interés '+cop(r.cumInt))).join(''))
-    +sec('Retiros',sr,-1,rH)
-    +sec('Ganancia retirada',sg,-1,C.gOut.slice().sort((a,b)=>a.date<b.date?1:-1).map(e=>card(e.name,e.g,e.lab+' · retirada el '+wd[e.id].date)).join(''))
+    +sec('Retiros',sr+sg,-1,rH+C.gOut.slice().sort((a,b)=>a.date<b.date?1:-1).map(e=>card('💰 '+e.name,e.g,'Ganancia retirada el '+wd[e.id].date+' · '+e.lab+' (se quita en Mi ganancia → Desmarcar)')).join(''))
     +sec('Préstamos entregados',sl,-1,len.sort((a,b)=>byLoanDate(a.l,b.l)).map(r=>card(r.l.clientName,r.cumLent,'Prestado el '+r.l.startDate)).join(''))
     +`<div class="card" style="margin-top:12px;background:#dcfce7;border-color:#86efac"><div class="sp"><b>Suma de lo que entra</b><b style="color:#059669">+${cop(si+sc)}</b></div><div class="sm">Capital ingresado ${cop(si)} + cuotas cobradas (con interés) ${cop(sc)}</div></div>`
-    +`<div class="card" style="margin-top:8px;background:#fee2e2;border-color:#fca5a5"><div class="sp"><b>Suma de lo que sale</b><b style="color:#dc2626">−${cop(sr+sg+sl)}</b></div><div class="sm">Retiros ${cop(sr)} + ganancia retirada ${cop(sg)} + préstamos entregados ${cop(sl)}</div></div>`
+    +`<div class="card" style="margin-top:8px;background:#fee2e2;border-color:#fca5a5"><div class="sp"><b>Suma de lo que sale</b><b style="color:#dc2626">−${cop(sr+sg+sl)}</b></div><div class="sm">Retiros ${cop(sr+sg)} (incluye ganancia retirada ${cop(sg)}) + préstamos entregados ${cop(sl)}</div></div>`
     +`<div class="card" style="margin-top:8px"><div class="sp"><b>Monto disponible</b><b>${cop(tot)}</b></div><div class="sm">Lo que entra − lo que sale</div></div>`;
   open_('mWd');
 }
