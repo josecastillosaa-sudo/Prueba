@@ -1278,7 +1278,10 @@ function kpiCap(){                   // detalle de la casilla "Capital": aportes
     +sec('Cuotas cobradas (con interés)',sc,1,cob.sort((a,b)=>(b.cumCap+b.cumInt)-(a.cumCap+a.cumInt)).map(r=>card(r.l.clientName,r.cumCap+r.cumInt,'Pagos recibidos: capital '+cop(r.cumCap)+' + interés '+cop(r.cumInt))).join(''))
     +sec('Retiros',sr,-1,rH)
     +sec('Ganancia retirada',sg,-1,C.gOut.slice().sort((a,b)=>a.date<b.date?1:-1).map(e=>card(e.name,e.g,e.lab+' · retirada el '+wd[e.id].date)).join(''))
-    +sec('Préstamos entregados',sl,-1,len.sort((a,b)=>byLoanDate(a.l,b.l)).map(r=>card(r.l.clientName,r.cumLent,'Prestado el '+r.l.startDate)).join(''));
+    +sec('Préstamos entregados',sl,-1,len.sort((a,b)=>byLoanDate(a.l,b.l)).map(r=>card(r.l.clientName,r.cumLent,'Prestado el '+r.l.startDate)).join(''))
+    +`<div class="card" style="margin-top:12px;background:#dcfce7;border-color:#86efac"><div class="sp"><b>Suma de lo que entra</b><b style="color:#059669">+${cop(si+sc)}</b></div><div class="sm">Capital ingresado ${cop(si)} + cuotas cobradas (con interés) ${cop(sc)}</div></div>`
+    +`<div class="card" style="margin-top:8px;background:#fee2e2;border-color:#fca5a5"><div class="sp"><b>Suma de lo que sale</b><b style="color:#dc2626">−${cop(sr+sg+sl)}</b></div><div class="sm">Retiros ${cop(sr)} + ganancia retirada ${cop(sg)} + préstamos entregados ${cop(sl)}</div></div>`
+    +`<div class="card" style="margin-top:8px"><div class="sp"><b>Monto disponible</b><b>${cop(tot)}</b></div><div class="sm">Lo que entra − lo que sale</div></div>`;
   open_('mWd');
 }
 function capAdd(){
