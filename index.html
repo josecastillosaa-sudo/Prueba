@@ -1197,7 +1197,7 @@ function perCalc(){
   const V={1:sum('lent'),3:capOnly?sum('pxCap'):sum('pxRest'),5:capOnly?sum('cobCap'):sum('cobInt'),6:capOnly?sum('pxCap')+sum('cobCap'):sum('pxInt'),
     7:W.filter(e=>wd[e.id]).reduce((a,e)=>a+e.g,0),8:sum('pxG'),9:W.filter(e=>!wd[e.id]).reduce((a,e)=>a+e.g,0),10:sum('started'),11:sum('cobCap')+sum('cobInt')};
   ensureCaps();const apList=caps.filter(x=>inR(x.date));
-  if(capOnly)V[5]=apList.reduce((a,x)=>a+Number(x.amount),0)+sum('cobCap')-sum('lentAll');   // Capital = ingresado + cobrado − prestado
+  if(capOnly)V[5]=apList.reduce((a,x)=>a+Number(x.amount),0)+sum('cobCap')+sum('cobInt')-sum('lentAll');   // Capital = ingresado + cuotas cobradas (capital + interés) − prestado
   const sfx=all?'':' · '+label;
   const lab={1:all?'Capital en la calle':'Capital prestado',3:capOnly?'Capital por cobrar':'Por cobrar',5:capOnly?'Capital':'Interés ganado',6:capOnly?'Capital del periodo (cobrado + por cobrar)':'Interés proyectado',
     7:'Mi ganancia cobrada',8:'Mi ganancia por cobrar',9:'Mi ganancia pendiente por retirar 👆',10:all?'Préstamos realizados':'Préstamos del periodo',11:'Cuotas cobradas (con interés)'};
@@ -1244,10 +1244,10 @@ const CSO=new Set();function capTog(t){CSO.has(t)?CSO.delete(t):CSO.add(t);const
 function kpiCap(){                   // detalle de la casilla "Capital": aportes + cobrado − prestado
   if(!$('mWd').classList.contains('on'))CSO.clear();   // al abrir la ventana, los bloques arrancan cerrados
   ensureCaps();
-  const C=perCalc(),R=C.rows,cob=R.filter(r=>r.cobCap>0.5),len=R.filter(r=>r.lentAll>0.5),ap=C.apList;
-  const si=ap.reduce((a,x)=>a+Number(x.amount),0),sc=cob.reduce((a,r)=>a+r.cobCap,0),sl=len.reduce((a,r)=>a+r.lentAll,0),tot=si+sc-sl;
+  const C=perCalc(),R=C.rows,cob=R.filter(r=>r.cobCap+r.cobInt>0.5),len=R.filter(r=>r.lentAll>0.5),ap=C.apList;
+  const si=ap.reduce((a,x)=>a+Number(x.amount),0),sc=cob.reduce((a,r)=>a+r.cobCap+r.cobInt,0),sl=len.reduce((a,r)=>a+r.lentAll,0),tot=si+sc-sl;
   $('wdt').textContent='Capital'+(C.all?'':' · '+C.label);
-  $('wds').innerHTML=`${C.all?'Todo el tiempo.':C.label+'.'} Capital = capital ingresado + capital cobrado − préstamos entregados.<br>Total <b>${cop(tot)}</b>`;
+  $('wds').innerHTML=`${C.all?'Todo el tiempo.':C.label+'.'} Capital = capital ingresado + cuotas cobradas (con interés) − préstamos entregados.<br>Total <b>${cop(tot)}</b>`;
   const sec=(t,v,sign,body)=>{const shut=!CSO.has(t);   // cada bloque se puede ocultar o ver con su flechita
     return `<div class="sp" style="margin:12px 0 6px;padding:6px 10px;background:${sign>0?'#dcfce7':'#fee2e2'};border-radius:8px;cursor:pointer" onclick="capTog(this.dataset.t)" data-t="${esc(t)}"><b>${shut?'▸':'▾'} ${t}</b><b>${sign>0?'+':'−'}${cop(v)}</b></div>`+(shut?'':(body||'<p class="sm">Nada en este periodo.</p>'))};
   const card=(n,v,sub)=>`<div class="card" style="margin-bottom:6px"><div class="sp"><b>${esc(n)}</b><b>${cop(v)}</b></div><div class="sm">${esc(sub)}</div></div>`;
@@ -1256,7 +1256,7 @@ function kpiCap(){                   // detalle de la casilla "Capital": aportes
     <input id="capn" placeholder="Nota (opcional): para qué préstamo, de dónde viene…" style="margin-top:6px"><button style="width:100%;margin-top:6px" onclick="capAdd()">Guardar ingreso</button></div>`;
   const apH=ap.slice().sort((a,b)=>a.date<b.date?1:-1).map(x=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(x.amount)}</b><div class="sm">${x.date}${x.note?' · '+esc(x.note):''}</div></div><button class="l" onclick="capDel('${x.id}')">🗑</button></div>`).join('');
   $('wdl').innerHTML=form+sec('Capital ingresado',si,1,apH)
-    +sec('Capital cobrado (pagos)',sc,1,cob.sort((a,b)=>b.cobCap-a.cobCap).map(r=>card(r.l.clientName,r.cobCap,'Parte de capital de los pagos recibidos')).join(''))
+    +sec('Cuotas cobradas (con interés)',sc,1,cob.sort((a,b)=>(b.cobCap+b.cobInt)-(a.cobCap+a.cobInt)).map(r=>card(r.l.clientName,r.cobCap+r.cobInt,'Pagos recibidos: capital '+cop(r.cobCap)+' + interés '+cop(r.cobInt))).join(''))
     +sec('Préstamos entregados',sl,-1,len.sort((a,b)=>byLoanDate(a.l,b.l)).map(r=>card(r.l.clientName,r.lentAll,'Prestado el '+r.l.startDate)).join(''));
   open_('mWd');
 }
