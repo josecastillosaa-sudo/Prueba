@@ -1254,13 +1254,14 @@ function kpiCap(){                   // detalle de la casilla "Capital": aportes
   const sec=(t,v,sign,body)=>{const shut=!CSO.has(t);   // cada bloque se puede ocultar o ver con su flechita
     return `<div class="sp" style="margin:12px 0 6px;padding:6px 10px;background:${sign>0?'#dcfce7':'#fee2e2'};border-radius:8px;cursor:pointer" onclick="capTog(this.dataset.t)" data-t="${esc(t)}"><b>${shut?'▸':'▾'} ${t}</b><b>${sign>0?'+':'−'}${cop(v)}</b></div>`+(shut?'':(body||'<p class="sm">Nada en este periodo.</p>'))};
   const card=(n,v,sub)=>`<div class="card" style="margin-bottom:6px"><div class="sp"><b>${esc(n)}</b><b>${cop(v)}</b></div><div class="sm">${esc(sub)}</div></div>`;
-  const form=`<div class="card" style="margin-bottom:6px"><label style="margin-top:0">➕ Ingresar capital (lo que pones para prestar)</label>
+  const fh=(t,txt,bg)=>`<div class="sp" style="margin:6px 0;padding:10px;background:${bg};border-radius:10px;cursor:pointer" onclick="capTog(this.dataset.t)" data-t="${t}"><b>${CSO.has(t)?'▾':'▸'} ${txt}</b></div>`;   // formularios que se pueden ocultar o ver
+  const form=fh('f:ing','➕ Ingresar capital (lo que pones para prestar)','#dcfce7')+(!CSO.has('f:ing')?'':`<div class="card" style="margin-bottom:6px"><label style="margin-top:0">Monto que pones para prestar</label>
     <div class="row"><div><input id="capa" type="text" inputmode="numeric" placeholder="Monto" oninput="fmtMoney(this)"></div><div><input id="capd" type="date" value="${today()}"></div></div>
-    <input id="capn" placeholder="Nota (opcional): para qué préstamo, de dónde viene…" style="margin-top:6px"><button style="width:100%;margin-top:6px" onclick="capAdd()">Guardar ingreso</button></div>`;
+    <input id="capn" placeholder="Nota (opcional): para qué préstamo, de dónde viene…" style="margin-top:6px"><button style="width:100%;margin-top:6px" onclick="capAdd()">Guardar ingreso</button></div>`);
   const apH=ap.slice().sort((a,b)=>a.date<b.date?1:-1).map(x=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(x.amount)}</b><div class="sm">${x.date}${x.note?' · '+esc(x.note):''}</div></div><button class="l" onclick="capDel('${x.id}')">🗑</button></div>`).join('');
-  const rf=`<div class="card" style="margin-bottom:6px;background:#fef2f2;border-color:#fecaca"><label style="margin-top:0">➖ Retirar del monto disponible</label>
+  const rf=fh('f:ret','➖ Retirar del monto disponible','#fee2e2')+(!CSO.has('f:ret')?'':`<div class="card" style="margin-bottom:6px;background:#fef2f2;border-color:#fecaca"><label style="margin-top:0">Monto a retirar</label>
     <div class="row"><div><input id="reta" type="text" inputmode="numeric" placeholder="Monto a retirar" oninput="fmtMoney(this)"></div><div><input id="retd" type="date" value="${today()}"></div></div>
-    <input id="retn" placeholder="Nota (opcional)" style="margin-top:6px"><button style="width:100%;margin-top:6px;background:#dc2626" onclick="retAdd()">Retirar</button></div>`;
+    <input id="retn" placeholder="Nota (opcional)" style="margin-top:6px"><button style="width:100%;margin-top:6px;background:#dc2626" onclick="retAdd()">Retirar</button></div>`);
   const rH=C.retList.slice().sort((a,b)=>a.date<b.date?1:-1).map(x=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(x.amount)}</b><div class="sm">${x.date}${x.note?' · '+esc(x.note):''}</div></div><button class="l" onclick="retDel('${x.id}')">🗑</button></div>`).join('');
   $('wdl').innerHTML=form+rf+sec('Capital ingresado',si,1,apH)
     +sec('Cuotas cobradas (con interés)',sc,1,cob.sort((a,b)=>(b.cobCap+b.cobInt)-(a.cobCap+a.cobInt)).map(r=>card(r.l.clientName,r.cobCap+r.cobInt,'Pagos recibidos: capital '+cop(r.cobCap)+' + interés '+cop(r.cobInt))).join(''))
@@ -1271,12 +1272,12 @@ function kpiCap(){                   // detalle de la casilla "Capital": aportes
 function capAdd(){
   const a=num($('capa').value);if(a<=0){toast('Escribe el monto');return}
   caps.push({id:uid(),amount:a,date:$('capd').value||today(),note:$('capn').value.trim()});
-  CSO.add('Capital ingresado');keepCaps();pushCaps();render();kpiCap();toast('Capital ingresado: '+cop(a));
+  CSO.add('Capital ingresado');CSO.delete('f:ing');keepCaps();pushCaps();render();kpiCap();toast('Capital ingresado: '+cop(a));
 }
 function retAdd(){
   const a=num($('reta').value);if(a<=0){toast('Escribe el monto a retirar');return}
   rets.push({id:uid(),amount:a,date:$('retd').value||today(),note:$('retn').value.trim()});
-  CSO.add('Retiros');keepRets();pushRets();render();kpiCap();toast('Retiro registrado: '+cop(a));
+  CSO.add('Retiros');CSO.delete('f:ret');keepRets();pushRets();render();kpiCap();toast('Retiro registrado: '+cop(a));
 }
 function retDel(id){ask('¿Eliminar este retiro?','El monto disponible subirá por ese valor.',()=>{rets=rets.filter(x=>x.id!==id);keepRets();pushRets();render();kpiCap()})}
 function capDel(id){ask('¿Eliminar este ingreso de capital?','La casilla Capital bajará por ese monto.',()=>{caps=caps.filter(x=>x.id!==id);keepCaps();pushCaps();render();kpiCap()})}
