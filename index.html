@@ -766,8 +766,9 @@ function hist(id){
   $('hb').innerHTML=`<div class="grid"><div class="card k"><span>Capital</span><b>${cop(l.principal)}</b></div>
     <div class="card k"><span>Total</span><b>${cop(l.totalAmount+s.plus)}</b></div><div class="card k"><span>Saldo</span><b>${cop(s.rem)}</b></div><div class="card k" style="background:#dcfce7"><span>Total pagado (con intereses)</span><b>${cop(s.paid+s.ixp)}</b></div></div>`;
   $('hnotes').innerHTML=l.notes?`<div class="card" style="margin:10px 0;background:#fffbeb">📝 <b>Notas</b><div style="white-space:pre-wrap;margin-top:4px">${esc(l.notes)}</div></div>`:'';
+  const AN=abNotes(l);
   $('hc').innerHTML=sched(l).map(c=>`<div class="card sp" style="margin-bottom:6px;cursor:pointer" onclick="ovModal('${l.id}',${c.n})"><div><b>Cuota ${c.n}/${tot(l)}</b> · ${c.date}${c.extra?' <span class="sm">(cuota extra)</span>':''}
-    <div class="sm">${c.int?'Su valor '+cop(c.amt)+' pasó a una cuota nueva al final':c.np?'No pagó: '+cop(c.npAdd)+' de interés se sumaron a la cuota '+c.npTo+' y se agregó una cuota al final':c.split?'Faltaron '+cop(c.split)+': pasaron '+(c.splitTo?'a la cuota '+c.splitTo:'a una cuota nueva al final'):cop(c.k==='ok'?c.amt:c.rest)+(c.part?' · abonado '+cop(c.part):'')}</div></div><div style="text-align:right">${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés pagado ${cop(c.ip)}${c.man?' ✎':''}</span>`:`<span class="pill ${CBL(c)[0]}">${CBL(c)[1]}${c.man?' ✎':''}</span>`}</div></div>`).join('');
+    <div class="sm">${c.int?'Su valor '+cop(c.amt)+' pasó a una cuota nueva al final':c.np?'No pagó: '+cop(c.npAdd)+' de interés se sumaron a la cuota '+c.npTo+' y se agregó una cuota al final':c.split?'Faltaron '+cop(c.split)+': pasaron '+(c.splitTo?'a la cuota '+c.splitTo:'a una cuota nueva al final'):cop(c.k==='ok'?c.amt:c.rest)+(c.part?' · abonado '+cop(c.part):'')}</div>${(AN[c.n-1]||[]).map(t=>`<div class="sm" style="color:#047857;font-weight:600">💵 ${esc(t)}</div>`).join('')}</div><div style="text-align:right">${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés pagado ${cop(c.ip)}${c.man?' ✎':''}</span>`:`<span class="pill ${CBL(c)[0]}">${CBL(c)[1]}${c.man?' ✎':''}</span>`}</div></div>`).join('');
   const ps=(l.payments||[]).slice().reverse(),DL=payDeltas(l);
   $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${DL[p.id]?`<span class="pill" style="background:#fee2e2;color:#b91c1c">residuo ${DL[p.id]>0?'+':'−'}${cop(Math.abs(DL[p.id]))}</span>`:''} ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''} <span class="sm">${esc(p.method)}${p.man?' ✎':''}</span>
     <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div></div>`).join('')
@@ -876,11 +877,22 @@ function msgNext(){
   x.sent=true;setTimeout(msgRender,400);
 }
 
+function abNotes(l){                  // novedades de abonos por cuota: abono mayor a la cuota (y a dónde fue el resto), sobrantes recibidos, abonos parciales
+  const AL=alloc(l),rows=sched(l),out=rows.map(()=>[]),sd=d=>d.split('-').reverse().slice(0,2).join('/');
+  (l.payments||[]).slice().sort(byDate).forEach(p=>{if(p.kind==='interes')return;const r=AL.map[p.id]||{};
+    const ks=Object.keys(r.parts||{}).map(Number).filter(k=>r.parts[k]>0.5&&out[k]).sort((a,b)=>a-b),o=ks.filter(k=>k!==r.f);
+    ks.forEach(k=>{
+      if(k===r.f){
+        if(o.length)out[k].push('Abono '+cop(p.amount)+' ('+sd(p.date)+'): '+cop(r.parts[k])+' a esta cuota'+o.map(j=>' + '+cop(r.parts[j])+' a la cuota '+(j+1)).join(''));
+        else if(Math.abs(r.parts[k]-rows[k].amt)>0.5)out[k].push('Abono '+cop(r.parts[k])+' ('+sd(p.date)+')');
+      }else out[k].push('Sobrante '+cop(r.parts[k])+' del abono de la cuota '+((r.f||0)+1)+' ('+sd(p.date)+')')})});
+  return out;
+}
 function calItem(l,c){               // checkbox para marcar + nombre del cliente (abre el historial) + cuota
   const val=c.k==='ok'?c.amt:c.rest,key=l.id+'|'+c.n,on=calSel.has(key),ok=c.k==='ok';
   return `<div class="card" style="margin-bottom:6px;display:flex;gap:10px;align-items:center;${on&&!ok?'background:#e2e8f0;':''}">
     ${ok?'':`<input type="checkbox" ${on?'checked':''} onchange="calTog('${key}',this.checked)" style="width:26px;height:26px;flex:none;margin:0">`}
-    <div style="flex:1;cursor:pointer" onclick="close_('mCal');HBACK=true;hist('${l.id}')"><b style="${ok?'color:#059669':''}">${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}${c.int?' · interés pagado '+cop(c.ip):''}</div></div>
+    <div style="flex:1;cursor:pointer" onclick="close_('mCal');HBACK=true;hist('${l.id}')"><b style="${ok?'color:#059669':''}">${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}${c.int?' · interés pagado '+cop(c.ip):''}</div>${(abNotes(l)[c.n-1]||[]).map(t=>`<div class="sm" style="color:#047857;font-weight:600">💵 ${esc(t)}</div>`).join('')}</div>
     <div style="text-align:right"><b style="${ok?'color:#059669':''}">${cop(val)}</b><div>${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés</span>`:`<span class="pill ${CBL(c)[0]}">${CBL(c)[1]}</span>`}</div></div></div>`;
 }
 function calRemind(id,n){
