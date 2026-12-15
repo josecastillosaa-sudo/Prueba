@@ -1191,13 +1191,13 @@ function perCalc(){
   const {A,B,label}=perRange(),all=per.t==='all',inR=d=>d>=A&&d<=B,rows=[];
   loans.forEach(l=>{
     const T=l.totalAmount,I=T-l.principal,g=pp(l)/100,ratio=T>0?l.principal/T:1,s=st(l);
-    const r={l,lentAll:inR(l.startDate)?l.principal:0,lent:all?(s.label!=='paid'?l.principal:0):(inR(l.startDate)?l.principal:0),started:inR(l.startDate)?1:0,cobCap:0,cobInt:0,cumCap:0,cumInt:0,cumLent:l.startDate<=B?l.principal:0,pxRest:0,pxCap:0,pxInt:0,n:0,cl:[],cn:0};
+    const r={l,lentAll:inR(l.startDate)?l.principal:0,lent:all?(s.label!=='paid'?l.principal:0):(inR(l.startDate)?l.principal:0),started:inR(l.startDate)?1:0,cobCap:0,cobInt:0,cumCap:0,cumInt:0,pays:[],cumLent:l.startDate<=B?l.principal:0,pxRest:0,pxCap:0,pxInt:0,n:0,cl:[],cn:0};
     let cum=0;
     (l.payments||[]).slice().sort(byDate).forEach(p=>{
       let ii,cp;
       if(p.kind==='interes'){ii=Number(p.amount);cp=0}
       else{const a=Math.min(T,cum);cum+=Number(p.amount);const b=Math.min(T,cum);ii=T>0?(b-a)*I/T:0;cp=(b-a)-ii}
-      if(p.date<=B){r.cumInt+=ii;r.cumCap+=cp}
+      if(p.date<=B){r.cumInt+=ii;r.cumCap+=cp;r.pays.push({date:p.date,ii,cp})}
       if(inR(p.date)){r.cobInt+=ii;r.cobCap+=cp;r.cn++}
     });
     sched(l).forEach(c=>{if(c.k!=='ok'&&inR(c.date)){r.pxRest+=c.rest;r.pxCap+=c.rest*ratio;r.pxInt+=c.rest*(1-ratio);r.n++;r.cl.push('cuota '+c.n+' ('+c.date.slice(5)+') '+cop(c.rest))}});
@@ -1254,6 +1254,28 @@ function perApply(){
 function ensureCaps(){               // el antiguo "capital inicial" pasa a ser el primer aporte
   if(cap0>0){caps.push({id:uid(),amount:cap0,date:today(),note:'Capital inicial'});cap0=0;keepCap0();keepCaps();pushCaps();pushCap0()}
 }
+/* ---------- Filtro por quincena / mes / año dentro de cada bloque del monto disponible ---------- */
+const CG={};
+function cgSet(t,m){CG[t]=m;const y=$('wdl').scrollTop;kpiCap();$('wdl').scrollTop=y}
+function gKey(d,m){                  // [clave ordenable, etiqueta] del grupo al que pertenece la fecha d
+  if(m==='y')return[d.slice(0,4),'Año '+d.slice(0,4)];
+  if(m==='m')return[d.slice(0,7),mname(d.slice(0,7))];
+  const y=+d.slice(0,4),mo=+d.slice(5,7),dy=+d.slice(8,10),ld=(Y,M)=>new Date(Y,M,0).getDate(),sh=(Y,M)=>new Date(Y,M-1,1).toLocaleDateString('es-CO',{month:'short'}).replace('.','');
+  if(dy>=15&&dy<30)return[`${y}-${p2(mo)}-15`,`Quincena 15-${Math.min(29,ld(y,mo))} ${sh(y,mo)} ${y}`];
+  let sy=y,sm=mo;if(dy<15){sm=mo-1;if(sm<1){sm=12;sy--}}                       // 30 → 14 del mes siguiente
+  const has30=ld(sy,sm)>=30,ey=sm===12?sy+1:sy,em=sm===12?1:sm+1;
+  return[has30?`${sy}-${p2(sm)}-30`:`${ey}-${p2(em)}-01`,`Quincena ${has30?'30 '+sh(sy,sm):'1 '+sh(ey,em)} - 14 ${sh(ey,em)} ${ey}`];
+}
+function cgBody(t,items,mk){         // items:[{date,v,h}] · mk(items) → html de las tarjetas
+  const m=CG[t]||'all',es=esc(t);items=items.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+  mk=mk||(it=>it.map(x=>x.h).join(''));
+  const chips=`<div style="display:flex;gap:6px;margin:4px 0 8px">${[['all','Todo'],['q','Quincena'],['m','Mes'],['y','Año']].map(([k,n])=>`<button type="button" data-t="${es}" onclick="cgSet(this.dataset.t,'${k}')" style="flex:1;padding:6px 2px;font-size:13px;${m===k?'':'background:#e2e8f0;color:#334155'}">${n}</button>`).join('')}</div>`;
+  if(!items.length)return '';
+  if(m==='all')return chips+mk(items);
+  const G=new Map();items.forEach(x=>{const [k,l]=gKey(x.date,m);if(!G.has(k))G.set(k,{l,it:[]});G.get(k).it.push(x)});
+  return chips+[...G.keys()].sort().reverse().map(k=>{const g=G.get(k);
+    return `<div class="sp" style="margin:10px 0 6px;padding:5px 10px;background:#e2e8f0;border-radius:8px"><b>${esc(g.l.charAt(0).toUpperCase()+g.l.slice(1))}</b><b>${cop(g.it.reduce((a,x)=>a+x.v,0))}</b></div>`+mk(g.it)}).join('');
+}
 const CSO=new Set();function capTog(t){CSO.has(t)?CSO.delete(t):CSO.add(t);const y=$('wdl').scrollTop;kpiCap();$('wdl').scrollTop=y}
 function kpiCap(){                   // detalle de la casilla "Capital": aportes + cobrado − prestado
   if(!$('mWd').classList.contains('on'))CSO.clear();   // al abrir la ventana, los bloques arrancan cerrados
@@ -1274,10 +1296,17 @@ function kpiCap(){                   // detalle de la casilla "Capital": aportes
     <div class="row"><div><input id="reta" type="text" inputmode="numeric" placeholder="Monto a retirar" oninput="fmtMoney(this)"></div><div><input id="retd" type="date" value="${today()}"></div></div>
     <input id="retn" placeholder="Nota (opcional)" style="margin-top:6px"><button style="width:100%;margin-top:6px;background:#dc2626" onclick="retAdd()">Retirar</button></div>`);
   const rH=C.retList.slice().sort((a,b)=>a.date<b.date?1:-1).map(x=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(x.amount)}</b><div class="sm">${x.date}${x.note?' · '+esc(x.note):''}</div></div><button class="l" onclick="retDel('${x.id}')">🗑</button></div>`).join('');
-  $('wdl').innerHTML=form+rf+sec('Capital ingresado',si,1,apH)
-    +sec('Cuotas cobradas (con interés)',sc,1,cob.sort((a,b)=>(b.cumCap+b.cumInt)-(a.cumCap+a.cumInt)).map(r=>card(r.l.clientName,r.cumCap+r.cumInt,'Pagos recibidos: capital '+cop(r.cumCap)+' + interés '+cop(r.cumInt))).join(''))
-    +sec('Retiros',sr+sg,-1,rH+C.gOut.slice().sort((a,b)=>a.date<b.date?1:-1).map(e=>card('💰 '+e.name,e.g,'Ganancia retirada el '+wd[e.id].date+' · '+e.lab+' (se quita en Mi ganancia → Desmarcar)')).join(''))
-    +sec('Préstamos entregados',sl,-1,len.sort((a,b)=>byLoanDate(a.l,b.l)).map(r=>card(r.l.clientName,r.cumLent,'Prestado el '+r.l.startDate)).join(''))
+  const aggC=it=>{const M=new Map();it.forEach(x=>{const o=M.get(x.name)||{name:x.name,cp:0,ii:0,n:0};o.cp+=x.cp;o.ii+=x.ii;o.n++;M.set(x.name,o)});
+    return [...M.values()].sort((a,b)=>(b.cp+b.ii)-(a.cp+a.ii)).map(o=>card(o.name,o.cp+o.ii,o.n+' pago'+(o.n===1?'':'s')+' · capital '+cop(o.cp)+' + interés '+cop(o.ii))).join('')};
+  const apI=ap.map(x=>({date:x.date,v:Number(x.amount),h:`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(x.amount)}</b><div class="sm">${x.date}${x.note?' · '+esc(x.note):''}</div></div><button class="l" onclick="capDel('${x.id}')">🗑</button></div>`}));
+  const cobI=R.flatMap(r=>r.pays.map(p=>({date:p.date,v:p.cp+p.ii,name:r.l.clientName,cp:p.cp,ii:p.ii})));
+  const retI=C.retList.map(x=>({date:x.date,v:Number(x.amount),h:`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(x.amount)}</b><div class="sm">${x.date}${x.note?' · '+esc(x.note):''}</div></div><button class="l" onclick="retDel('${x.id}')">🗑</button></div>`}))
+    .concat(C.gOut.map(e=>({date:wd[e.id].date,v:e.g,h:card('💰 '+e.name,e.g,'Ganancia retirada el '+wd[e.id].date+' · '+e.lab+' (se quita en Mi ganancia → Desmarcar)')})));
+  const lenI=len.map(r=>({date:r.l.startDate,v:r.cumLent,h:card(r.l.clientName,r.cumLent,'Prestado el '+r.l.startDate)}));
+  $('wdl').innerHTML=form+rf+sec('Capital ingresado',si,1,cgBody('Capital ingresado',apI))
+    +sec('Cuotas cobradas (con interés)',sc,1,cgBody('Cuotas cobradas (con interés)',cobI,aggC))
+    +sec('Retiros',sr+sg,-1,cgBody('Retiros',retI))
+    +sec('Préstamos entregados',sl,-1,cgBody('Préstamos entregados',lenI))
     +`<div class="card" style="margin-top:12px;background:#dcfce7;border-color:#86efac"><div class="sp"><b>Suma de lo que entra</b><b style="color:#059669">+${cop(si+sc)}</b></div><div class="sm">Capital ingresado ${cop(si)} + cuotas cobradas (con interés) ${cop(sc)}</div></div>`
     +`<div class="card" style="margin-top:8px;background:#fee2e2;border-color:#fca5a5"><div class="sp"><b>Suma de lo que sale</b><b style="color:#dc2626">−${cop(sr+sg+sl)}</b></div><div class="sm">Retiros ${cop(sr+sg)} (incluye ganancia retirada ${cop(sg)}) + préstamos entregados ${cop(sl)}</div></div>`
     +`<div class="card" style="margin-top:8px"><div class="sp"><b>Monto disponible</b><b>${cop(tot)}</b></div><div class="sm">Lo que entra − lo que sale</div></div>`;
