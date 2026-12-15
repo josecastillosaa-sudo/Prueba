@@ -1313,9 +1313,9 @@ function kpiCap(){                   // detalle de la casilla "Capital": aportes
     +sec('Cuotas cobradas (con interés)',sc,1,cgBody('Cuotas cobradas (con interés)',cobI,aggC))
     +sec('Retiros',sr+sg,-1,cgBody('Retiros',retI))
     +sec('Préstamos entregados',sl,-1,cgBody('Préstamos entregados',lenI))
-    +`<div class="card" style="margin-top:12px;background:#dcfce7;border-color:#86efac"><div class="sp"><b>Suma de lo que entra</b><b style="color:#059669">+${cop(si+sc)}</b></div><div class="sm">Capital ingresado ${cop(si)} + cuotas cobradas (con interés) ${cop(sc)}</div></div>`
-    +`<div class="card" style="margin-top:8px;background:#fee2e2;border-color:#fca5a5"><div class="sp"><b>Suma de lo que sale</b><b style="color:#dc2626">−${cop(sr+sg+sl)}</b></div><div class="sm">Retiros ${cop(sr+sg)} (incluye ganancia retirada ${cop(sg)}) + préstamos entregados ${cop(sl)}</div></div>`
-    +`<div class="card" style="margin-top:8px"><div class="sp"><b>Monto disponible</b><b>${cop(tot)}</b></div><div class="sm">Lo que entra − lo que sale</div></div>`;
+    +`<div class="card" style="margin-top:12px;background:#dcfce7;border-color:#86efac"><div class="sp"><b>Entradas</b><b style="color:#059669">+${cop(si+sc)}</b></div><div class="sm">Capital ingresado ${cop(si)} + cuotas cobradas (con interés) ${cop(sc)}</div></div>`
+    +`<div class="card" style="margin-top:8px;background:#fee2e2;border-color:#fca5a5"><div class="sp"><b>Salidas</b><b style="color:#dc2626">−${cop(sr+sg+sl)}</b></div><div class="sm">Retiros ${cop(sr+sg)} (incluye ganancia retirada ${cop(sg)}) + préstamos entregados ${cop(sl)}</div></div>`
+    +`<div class="card" style="margin-top:8px"><div class="sp"><b>Monto disponible</b><b>${cop(tot)}</b></div><div class="sm">Entradas − Salidas</div></div>`;
   open_('mWd');
 }
 function capAdd(){
