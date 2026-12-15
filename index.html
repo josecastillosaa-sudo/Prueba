@@ -51,6 +51,9 @@ label{display:block;font-size:12px;color:var(--m);margin:8px 0 3px}
 #kpis>.k[data-k="8"]{background:#ffedd5;border-color:#fed7aa}
 #kpis>.k[data-k="9"]{background:#ecfccb;border-color:#d9f99d}
 #kpis>.k[data-k="11"]{background:#dcfce7;border-color:#bbf7d0}
+#kpis>.k[data-k="12"]{background:#fef9c3;border-color:#fde68a}
+#kpis>.k[data-k="13"]{background:#d1fae5;border-color:#a7f3d0}
+#kpis>.k[data-k="14"]{background:#dbeafe;border-color:#bfdbfe}
 #kpis>.k[data-k="10"]{background:#f1f5f9;border-color:#e2e8f0}
 body.locked>header,body.locked>main{visibility:hidden}
 #lock label{text-align:left;color:#94a3b8}
@@ -87,6 +90,9 @@ body.locked>header,body.locked>main{visibility:hidden}
     <div class="card k" style="cursor:pointer" onclick="kpi(8)" data-k="8"><span>Mi ganancia por cobrar</span><b id="k8">$0</b></div>
     <div class="card k" style="cursor:pointer" onclick="kpi(9)" data-k="9"><span>Mi ganancia pendiente por retirar 👆</span><b id="k9">$0</b></div>
     <div class="card k" style="cursor:pointer" onclick="kpi(11)" data-k="11"><span>Cuotas cobradas (con interés)</span><b id="k11">$0</b></div>
+    <div class="card k" style="cursor:pointer" onclick="kpi(12)" data-k="12"><span>Capital por cobrar</span><b id="k12">$0</b></div>
+    <div class="card k" style="cursor:pointer" onclick="kpi(13)" data-k="13"><span>Monto disponible</span><b id="k13">$0</b></div>
+    <div class="card k" style="cursor:pointer" onclick="kpi(14)" data-k="14"><span>Capital del periodo (cobrado + por cobrar)</span><b id="k14">$0</b></div>
     <div class="card k" style="cursor:pointer" onclick="kpi(10)" data-k="10"><span>Préstamos realizados</span><b id="k10">0</b></div>
   </div>
   <div style="margin-top:12px"><input id="q" placeholder="Buscar cliente o teléfono…" oninput="render()"></div>
@@ -1157,7 +1163,7 @@ function fig(l){
 }
 /* ---------- Casillas por periodo (quincena / mes / año) y solo capital ---------- */
 let per={t:'all',off:0},capOnly=false;
-try{const o=JSON.parse(LS('cg_per')||'null');if(o){per=o.per||per;capOnly=!!o.cap}}catch(e){}
+try{const o=JSON.parse(LS('cg_per')||'null');if(o){per=o.per||per}}catch(e){}
 const keepPer=()=>{try{SV('cg_per',JSON.stringify({per,cap:capOnly}))}catch(e){}};
 function perRange(){
   const now=new Date(),y0=now.getFullYear(),m0=now.getMonth(),h0=now.getDate()>=30?1:now.getDate()>=15?0:-1,ld=(y,m)=>new Date(y,m+1,0).getDate(),mn=m=>new Date(2000,m,1).toLocaleDateString('es-CO',{month:'long'});
@@ -1177,8 +1183,7 @@ function perUI(){
   const el=$('perbar');if(!el)return;
   const B=[['all','Todo'],['q','Quincena'],['m','Mes'],['y','Año']],R=perRange();
   el.innerHTML=`<div style="display:flex;gap:6px;margin-bottom:6px">${B.map(([k,t])=>`<button type="button" onclick="perSet('${k}')" style="flex:1;padding:8px 4px;${per.t===k?'':'background:#e2e8f0;color:#334155'}">${t}</button>`).join('')}</div>
-  <div class="sp" style="align-items:center;margin-bottom:6px">${per.t==='all'?'<b>'+R.label+'</b>':`<button type="button" onclick="perNav(-1)" style="padding:6px 12px;background:#e2e8f0;color:#334155">◀</button><b style="text-transform:capitalize;text-align:center">${R.label}</b><button type="button" onclick="perNav(1)" style="padding:6px 12px;background:#e2e8f0;color:#334155">▶</button>`}</div>
-  <label style="display:flex;gap:8px;align-items:center;margin:0 0 8px;cursor:pointer"><input type="checkbox" ${capOnly?'checked':''} onchange="perCap(this.checked)" style="width:auto"> Solo capital (sin interés ni ganancia)</label>`;
+  <div class="sp" style="align-items:center;margin-bottom:6px">${per.t==='all'?'<b>'+R.label+'</b>':`<button type="button" onclick="perNav(-1)" style="padding:6px 12px;background:#e2e8f0;color:#334155">◀</button><b style="text-transform:capitalize;text-align:center">${R.label}</b><button type="button" onclick="perNav(1)" style="padding:6px 12px;background:#e2e8f0;color:#334155">▶</button>`}</div>`;
 }
 const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:0;
 function perCalc(){
@@ -1216,7 +1221,7 @@ function perCalc(){
 }
 /* ---------- Elegir qué casillas se ven en la pantalla principal ---------- */
 let KH=new Set();try{KH=new Set(JSON.parse(LS('cg_kh')||'[]'))}catch(e){}
-const KN=[['nx','📅 Próximo a cobrar'],['1','Monto prestado / capital en la calle'],['2','Préstamos activos'],['3','Por cobrar'],['5','Interés ganado'],['6','Interés proyectado'],['11','Cuotas cobradas (con interés)'],['7','Mi ganancia cobrada'],['8','Mi ganancia por cobrar'],['9','Mi ganancia pendiente por retirar'],['10','Préstamos realizados / del periodo']];
+const KN=[['nx','📅 Próximo a cobrar'],['1','Monto prestado / capital en la calle'],['2','Préstamos activos'],['3','Por cobrar'],['5','Interés ganado'],['6','Interés proyectado'],['11','Cuotas cobradas (con interés)'],['7','Mi ganancia cobrada'],['8','Mi ganancia por cobrar'],['9','Mi ganancia pendiente por retirar'],['12','Capital por cobrar'],['13','Monto disponible'],['14','Capital del periodo (cobrado + por cobrar)'],['10','Préstamos realizados / del periodo']];
 function khApply(){const c=$('knxc');if(c)c.style.display=KH.has('nx')?'none':'';render()}
 function khSave(){try{SV('cg_kh',JSON.stringify([...KH]))}catch(e){}}
 function khTog(k,v){v?KH.delete(k):KH.add(k);khSave();khApply();khOpen(1)}
@@ -1228,10 +1233,14 @@ function khOpen(keep){
   $('wdl').innerHTML=`<button class="s" style="width:100%;margin-bottom:8px" onclick="khAll()">Mostrar todas</button>`+KN.map(([k,t])=>`<div class="card sp" style="margin-bottom:6px;align-items:center"><label style="display:flex;gap:10px;align-items:center;margin:0;flex:1"><input type="checkbox" ${KH.has(k)?'':'checked'} onchange="khTog('${k}',this.checked)" style="width:22px;height:22px;margin:0"> ${t}</label><button type="button" class="l" onclick="khOnly('${k}')" style="padding:4px 8px;font-size:12px">Solo esta</button></div>`).join('');
   if(!keep)open_('mWd');
 }
+function perCalcCap(){const o=capOnly;capOnly=true;try{return perCalc()}finally{capOnly=o}}
+function kpiCapCard(n){const o=capOnly;capOnly=true;try{n===13?kpiCap():kpiP(n===12?3:6)}finally{capOnly=o}}
 function perApply(){
   perUI();const nxc=$('knxc');if(nxc)nxc.style.display=KH.has('nx')?'none':'';
   const dflt={1:'Capital en la calle',3:'Por cobrar',5:'Interés ganado',6:'Interés proyectado',7:'Mi ganancia cobrada',8:'Mi ganancia por cobrar',9:'Mi ganancia pendiente por retirar 👆',10:'Préstamos realizados',11:'Cuotas cobradas (con interés)'};
   const on=per.t!=='all'||capOnly,C=(on||!KH.has('11'))?perCalc():null;
+  const C2=['12','13','14'].some(k=>!KH.has(k))?perCalcCap():null;   // casillas de capital: siempre disponibles junto a las demás
+  if(C2){$('k12').textContent=cop(C2.V[3]);$('k13').textContent=cop(C2.V[5]);$('k14').textContent=cop(C2.V[6])}
   Object.keys(dflt).forEach(k=>{
     const card=document.querySelector(`#kpis [data-k="${k}"]`);if(!card)return;
     card.querySelector('span').textContent=on?C.lab[k]:dflt[k];
@@ -1291,6 +1300,7 @@ function kpiP(n){
 }
 
 function kpi(n){
+  if(n>=12)return kpiCapCard(n);
   if(n===7)return wdDetail('done',null,1);
   if(n===9)return wdDetail('pend',null,1);
   if(((per.t!=='all'||capOnly)&&n!==2)||n===11)return kpiP(n);
