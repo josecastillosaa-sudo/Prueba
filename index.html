@@ -1199,7 +1199,7 @@ function perCalc(){
   ensureCaps();const apList=caps.filter(x=>inR(x.date));
   if(capOnly)V[5]=apList.reduce((a,x)=>a+Number(x.amount),0)+sum('cobCap')+sum('cobInt')-sum('lentAll');   // Capital = ingresado + cuotas cobradas (capital + interés) − prestado
   const sfx=all?'':' · '+label;
-  const lab={1:all?'Capital en la calle':'Capital prestado',3:capOnly?'Capital por cobrar':'Por cobrar',5:capOnly?'Capital':'Interés ganado',6:capOnly?'Capital del periodo (cobrado + por cobrar)':'Interés proyectado',
+  const lab={1:all?'Capital en la calle':'Capital prestado',3:capOnly?'Capital por cobrar':'Por cobrar',5:capOnly?'Monto disponible':'Interés ganado',6:capOnly?'Capital del periodo (cobrado + por cobrar)':'Interés proyectado',
     7:'Mi ganancia cobrada',8:'Mi ganancia por cobrar',9:'Mi ganancia pendiente por retirar 👆',10:all?'Préstamos realizados':'Préstamos del periodo',11:'Cuotas cobradas (con interés)'};
   const items={
     1:rows.filter(r=>r.lent>0.5).sort((a,b)=>byLoanDate(a.l,b.l)).map(r=>({name:r.l.clientName,v:r.lent,sub:`Prestado el ${r.l.startDate} · total a pagar ${cop(r.l.totalAmount)}`})),
@@ -1246,8 +1246,8 @@ function kpiCap(){                   // detalle de la casilla "Capital": aportes
   ensureCaps();
   const C=perCalc(),R=C.rows,cob=R.filter(r=>r.cobCap+r.cobInt>0.5),len=R.filter(r=>r.lentAll>0.5),ap=C.apList;
   const si=ap.reduce((a,x)=>a+Number(x.amount),0),sc=cob.reduce((a,r)=>a+r.cobCap+r.cobInt,0),sl=len.reduce((a,r)=>a+r.lentAll,0),tot=si+sc-sl;
-  $('wdt').textContent='Capital'+(C.all?'':' · '+C.label);
-  $('wds').innerHTML=`${C.all?'Todo el tiempo.':C.label+'.'} Capital = capital ingresado + cuotas cobradas (con interés) − préstamos entregados.<br>Total <b>${cop(tot)}</b>`;
+  $('wdt').textContent='Monto disponible'+(C.all?'':' · '+C.label);
+  $('wds').innerHTML=`${C.all?'Todo el tiempo.':C.label+'.'} Monto disponible = capital ingresado + cuotas cobradas (con interés) − préstamos entregados.<br>Total <b>${cop(tot)}</b>`;
   const sec=(t,v,sign,body)=>{const shut=!CSO.has(t);   // cada bloque se puede ocultar o ver con su flechita
     return `<div class="sp" style="margin:12px 0 6px;padding:6px 10px;background:${sign>0?'#dcfce7':'#fee2e2'};border-radius:8px;cursor:pointer" onclick="capTog(this.dataset.t)" data-t="${esc(t)}"><b>${shut?'▸':'▾'} ${t}</b><b>${sign>0?'+':'−'}${cop(v)}</b></div>`+(shut?'':(body||'<p class="sm">Nada en este periodo.</p>'))};
   const card=(n,v,sub)=>`<div class="card" style="margin-bottom:6px"><div class="sp"><b>${esc(n)}</b><b>${cop(v)}</b></div><div class="sm">${esc(sub)}</div></div>`;
