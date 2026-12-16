@@ -993,8 +993,9 @@ function cliRender(){
   $('cll').innerHTML=list.length?list.map(c=>{
     const t=cliStats(c),r=c.ref||{},hasRef=r.nombre||r.parentesco||r.cedula||r.direccion||r.celular;
     const rw=(k,v)=>v?`<div style="display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:16px"><span style="color:var(--m);flex:none">${k}</span><b style="text-align:right;word-break:break-word">${esc(v)}</b></div>`:'';
-    return `<div class="card" style="margin-bottom:8px">
-    <div class="sp"><b>${esc(c.name)}</b></div>
+    const ac=t.act>0;   // activo: verde · sin préstamo activo: gris
+    return `<div class="card" style="margin-bottom:8px;background:${ac?'#ecfdf5':'#f1f5f9'};border:2px solid ${ac?'#34d399':'#cbd5e1'}">
+    <div class="sp"><b>${esc(c.name)}</b><span class="pill" style="background:${ac?'#059669':'#94a3b8'};color:#fff">${ac?'Activo'+(t.act>1?' ('+t.act+')':''):'Sin préstamo activo'}</span></div>
     ${CV.has(c.id)?`<div style="margin-top:6px;border-top:1px solid #e2e8f0">${rw('Teléfono',c.phone||'Sin teléfono')}${rw('Notas',c.notes)}${rw('Cédula',c.cedula)}${rw('Dirección',c.direccion)}${rw('Banco / tipo',c.banco)}${rw('Cuenta',c.cuenta)}
     ${hasRef?`<div style="font-size:16px;font-weight:700;padding:12px 0 2px">👪 Referencia familiar</div>${rw('Nombre',r.nombre)}${rw('Parentesco',r.parentesco)}${rw('Cédula',r.cedula)}${rw('Dirección',r.direccion)}${rw('Teléfono',r.celular)}`:''}
     ${rw('Préstamos',t.n+' · Activos '+t.act)}${rw('Prestado',cop(t.lent))}</div>`:''}
