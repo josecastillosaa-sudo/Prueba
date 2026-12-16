@@ -1129,10 +1129,14 @@ function wdDraw(){
   $('wdsum').innerHTML=`${ns.length} cliente${ns.length===1?'':'s'} · ${L.length} pago${L.length===1?'':'s'} · Total <b>${cop(tot)}</b>`;
   $('wdl').innerHTML=L.length?ns.map(n=>{
     const A=byC[n].sort((a,b)=>a.date<b.date?1:-1),op=!!q||WDO.has(n),k=JSON.stringify(n).replace(/"/g,'&quot;');
+    const md=e=>!wd[e.id]?'p':wd[e.id].mode==='inv'?'i':'r',                       // p pendiente · r retirado (verde) · i invertido (azul)
+      CL={p:['#fee2e2','#fca5a5','#dc2626','Pendiente'],r:['#d1fae5','#6ee7b7','#059669','Retirado'],i:['#dbeafe','#93c5fd','#2563eb','Invertido']};
+    const cnt={p:0,r:0,i:0};A.forEach(e=>cnt[md(e)]++);
+    const pills=['r','i','p'].filter(x=>cnt[x]).map(x=>`<span class="pill" style="background:${CL[x][2]};color:#fff;margin-left:4px">${CL[x][3]}${A.length>1?' '+cnt[x]:''}</span>`).join('');
     return `<div class="card" style="margin-bottom:8px"><div class="sp" style="cursor:pointer" onclick="wdTog(${k})"><b>${op?'▾':'▸'} ${esc(n)}</b><b>${cop(A.reduce((a,e)=>a+e.g,0))}</b></div>
-      ${op?A.map(e=>`<div class="sp" style="margin-top:6px;border-top:1px solid var(--b);padding-top:6px"><div><div>${esc(e.lab)}</div>
-      <div class="sm">Pago del ${e.date}${wd[e.id]?(wd[e.id].mode==='inv'?' · invertido el ':' · retirado el ')+wd[e.id].date:' · pendiente'}</div></div>
-      <span style="font-weight:700;color:${wd[e.id]?'#059669':'#dc2626'}">${cop(e.g)}</span></div>`).join(''):`<div class="sm">${A.length} cuota${A.length===1?'':'s'} · toca para ver</div>`}</div>`}).join('')
+      ${op?A.map(e=>{const c=CL[md(e)];return `<div class="sp" style="margin-top:6px;padding:8px 10px;border-radius:10px;background:${c[0]};border:2px solid ${c[1]}"><div><div>${esc(e.lab)}</div>
+      <div class="sm">Pago del ${e.date}${wd[e.id]?(wd[e.id].mode==='inv'?' · invertido el ':' · retirado el ')+wd[e.id].date:' · pendiente'}</div><span class="pill" style="background:${c[2]};color:#fff">${c[3]}</span></div>
+      <span style="font-weight:700;color:${c[2]}">${cop(e.g)}</span></div>`}).join(''):`<div class="sm">${A.length} cuota${A.length===1?'':'s'} · toca para ver</div><div style="margin-top:4px">${pills}</div>`}</div>`}).join('')
     :'<p class="sm">No hay movimientos para mostrar.</p>';
 }
 function toggleWd(id,mode){if(wd[id])delete wd[id];else wd[id]=mode?{date:today(),mode}:{date:today()};   // retirar: sale del monto disponible · invertir: queda en el monto disponible
