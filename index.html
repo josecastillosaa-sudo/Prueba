@@ -1101,13 +1101,14 @@ function walRender(){
   $('wm').innerHTML=ks.length?ks.map((k,mi)=>{
     const L=byM[k].sort((a,b)=>a.date<b.date?1:-1),tot=L.reduce((a,e)=>a+e.g,0),pen=L.filter(e=>!wd[e.id]).reduce((a,e)=>a+e.g,0);
     const mo=isOpen('m'+k,mi===0);
-    const Q=[[2,'Quincena 16 - fin de mes',L.filter(e=>+e.date.slice(8,10)>15)],[1,'Quincena 1 - 15',L.filter(e=>+e.date.slice(8,10)<=15)]].filter(q=>q[2].length);
+    const QG=new Map();L.forEach(e=>{const [kk,ll]=gKey(e.date,'q');if(!QG.has(kk))QG.set(kk,[kk,ll.charAt(0).toUpperCase()+ll.slice(1),[]]);QG.get(kk)[2].push(e)});
+    const Q=[...QG.values()].sort((a,b)=>a[0]<b[0]?1:-1);   // quincenas 15-29 y 30-14, la más reciente primero
     return `<div style="margin-bottom:10px;border:2px solid ${pen>0.5?'#fca5a5':'#86efac'};border-radius:14px;overflow:hidden">
       <div class="sp" style="cursor:pointer;padding:12px;background:${pen>0.5?'#fef2f2':'#f0fdf4'}" onclick="walTog('m${k}',${mo?0:1})"><b style="text-transform:capitalize">${mo?'▾':'▸'} ${mname(k)}</b><span class="sm">Pendiente <b>${cop(pen)}</b> de ${cop(tot)}</span></div>
       ${mo?`<div style="padding:0 10px 10px"><button class="l" style="margin-top:8px;width:100%" onclick="wdDetail('all','${k}')">Ver detalle del mes 👆</button>
       ${Q.map(([q,t,A])=>{const qt=A.reduce((a,e)=>a+e.g,0),qp=A.filter(e=>!wd[e.id]).reduce((a,e)=>a+e.g,0),qk='q'+k+q,qo=isOpen(qk,qp>0.5);
         return `<div style="margin-top:10px"><div class="sp" style="cursor:pointer;padding:8px 10px;background:#e2e8f0;border-radius:10px" onclick="walTog('${qk}',${qo?0:1})"><b>${qo?'▾':'▸'} ${t}</b><span class="sm">Pendiente <b>${cop(qp)}</b> de ${cop(qt)}</span></div>
-        ${qo?A.map(card).join('')+(qp>0.5?`<button class="s" style="width:100%;margin-top:6px" onclick="markMonth('${k}',${q})">Marcar esta quincena como retirada</button>`:''):''}</div>`}).join('')}
+        ${qo?A.map(card).join('')+(qp>0.5?`<button class="s" style="width:100%;margin-top:6px" onclick="markMonth('${k}','${q}')">Marcar esta quincena como retirada</button>`:''):''}</div>`}).join('')}
       ${pen>0.5?`<button class="s" style="width:100%;margin-top:10px" onclick="markMonth('${k}')">Marcar todo el mes como retirado</button>`:''}</div>`:''}</div>`}).join('')
     :'<p class="sm">Aún no hay ganancia cobrada.</p>';
 }
@@ -1137,7 +1138,7 @@ function wdDraw(){
 function toggleWd(id,mode){if(wd[id])delete wd[id];else wd[id]=mode?{date:today(),mode}:{date:today()};   // retirar: sale del monto disponible · invertir: queda en el monto disponible
   keepWd();render();walRender();pushWd()}
 let WOP={};function walTog(key,v){WOP[key]=!!v;walRender()}
-function markMonth(k,q){wal().E.filter(e=>e.k===k&&!wd[e.id]&&(!q||(q===1?+e.date.slice(8,10)<=15:+e.date.slice(8,10)>15))).forEach(e=>{wd[e.id]={date:today()}});keepWd();render();walRender();pushWd()}
+function markMonth(k,q){wal().E.filter(e=>e.k===k&&!wd[e.id]&&(!q||gKey(e.date,'q')[0]===q)).forEach(e=>{wd[e.id]={date:today()}});keepWd();render();walRender();pushWd()}
 
 /* ---------- Próximo a cobrar ---------- */
 const CUT_DAYS=[5,10,15,20,25,30];   // fechas de cobro de la casilla "Próximo a cobrar"
