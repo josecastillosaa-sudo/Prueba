@@ -988,7 +988,7 @@ function cliStats(c){
 function openCli(){$('clq').value='';cliRender();open_('mCli')}
 const CV=new Set();function cliVer(id){CV.has(id)?CV.delete(id):CV.add(id);cliRender()}   // clientes con los datos desplegados
 function cliRender(){
-  const q=nk($('clq').value),list=clients.filter(c=>!q||nk(c.name+' '+c.phone+' '+(c.cedula||'')).includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+  const q=nk($('clq').value),list=clients.filter(c=>!q||nk(c.name+' '+c.phone+' '+(c.cedula||'')).includes(q)).map(c=>({c,act:cliStats(c).act})).sort((a,b)=>(b.act>0)-(a.act>0)||a.c.name.localeCompare(b.c.name)).map(x=>x.c);   // primero los que tienen préstamos activos, luego los demás; cada grupo en orden alfabético
   $('cln').textContent=`${clients.length} cliente${clients.length===1?'':'s'} · ${loans.length} préstamo${loans.length===1?'':'s'} realizado${loans.length===1?'':'s'} en total`;
   $('cll').innerHTML=list.length?list.map(c=>{
     const t=cliStats(c),r=c.ref||{},hasRef=r.nombre||r.parentesco||r.cedula||r.direccion||r.celular;
