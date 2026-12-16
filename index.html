@@ -81,7 +81,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <div id="perbar"></div>
   <div class="sp" style="margin:0 0 6px;align-items:center"><span class="sm">Toca una casilla para ver de dónde sale cada cantidad.</span><button type="button" onclick="khOpen()" style="padding:6px 10px;background:#e2e8f0;color:#334155;white-space:nowrap">👁 Casillas</button></div>
   <div class="grid" id="kpis">
-    <div class="card k" style="cursor:pointer" onclick="kpi(1)" data-k="1"><span>Capital en la calle</span><b id="k1">$0</b></div>
+    <div class="card k" style="cursor:pointer" onclick="kpi(1)" data-k="1"><span>Monto Prestado</span><b id="k1">$0</b></div>
     <div class="card k" style="cursor:pointer" onclick="kpi(2)" data-k="2"><span>Préstamos activos</span><b id="k2">0</b></div>
     <div class="card k" style="cursor:pointer" onclick="kpi(3)" data-k="3"><span>Por cobrar</span><b id="k3">$0</b></div>
     <div class="card k" style="cursor:pointer" onclick="kpi(5)" data-k="5"><span>Interés ganado</span><b id="k5">$0</b></div>
@@ -442,7 +442,8 @@ function render(){
   let ap=0,ac=0,pe=0,rc=0,ie=0,ip=0,ge=0,gp=0;
   S.forEach(({l,s})=>{if(s.label!=='paid'){ap+=l.principal;ac++;pe+=s.rem}
     const cov=Math.min(s.paid,l.totalAmount),e=l.totalAmount>0?cov*(l.totalAmount-l.principal)/l.totalAmount:0;rc+=cov-e;ie+=e;ip+=(l.totalAmount-l.principal)-e;ge+=e*pp(l)/100;gp+=((l.totalAmount-l.principal)-e)*pp(l)/100;ie+=s.ixp;ge+=s.ixp*pp(l)/100});
-  $('k1').textContent=cop(ap);$('k2').textContent=ac;$('k3').textContent=cop(pe);
+  $('k1').textContent=cop(S.reduce((a,x)=>a+x.l.principal,0));   // Monto Prestado: todo lo que se ha prestado
+  $('k2').textContent=ac;$('k3').textContent=cop(pe);
   $('k5').textContent=cop(ie);$('k6').textContent=cop(ip);$('k8').textContent=cop(gp);const W=wal();$('k7').textContent=cop(W.w);$('k9').textContent=cop(W.pend);$('k10').textContent=loans.length;perApply();
   const nx=nextDue(),w0=Math.max(0,nx.wt.findIndex(v=>v>0.5)),G=nx.items.filter(x=>x.w===w0),gs=k=>G.reduce((a,x)=>a+x[k],0);   // siempre la próxima fecha que sí tiene cobro
   $('knxl').textContent='📅 Próximo a cobrar · hasta el '+fshort(nx.cuts[w0]);$('knx').textContent=cop(gs('amt'));kab();
@@ -1231,7 +1232,7 @@ function perCalc(){
   ensureCaps();const apList=caps.filter(x=>x.date<=B),retList=rets.filter(x=>x.date<=B),gOut=wal().E.filter(e=>wd[e.id]&&wd[e.id].mode!=='inv'&&wd[e.id].date<=B);   // ganancia retirada: sale del monto disponible; la invertida se queda   // el monto disponible es acumulado: todo lo que haya hasta el final del periodo
   if(capOnly)V[5]=apList.reduce((a,x)=>a+Number(x.amount),0)+sum('cumCap')+sum('cumInt')-sum('cumLent')-retList.reduce((a,x)=>a+Number(x.amount),0)-gOut.reduce((a,e)=>a+e.g,0);   // Capital = ingresado + cuotas cobradas (capital + interés) − prestado
   const sfx=all?'':' · '+label;
-  const lab={1:all?'Capital en la calle':'Monto Prestado',3:capOnly?'Capital por cobrar':'Por cobrar',5:capOnly?'Monto disponible':'Interés ganado',6:capOnly?'Capital del periodo (cobrado + por cobrar)':'Interés proyectado',
+  const lab={1:'Monto Prestado',3:capOnly?'Capital por cobrar':'Por cobrar',5:capOnly?'Monto disponible':'Interés ganado',6:capOnly?'Capital del periodo (cobrado + por cobrar)':'Interés proyectado',
     7:'Mi ganancia cobrada',8:'Mi ganancia por cobrar',9:'Mi ganancia pendiente por retirar 👆',10:all?'Préstamos realizados':'Préstamos del periodo',11:'Cuotas cobradas (con interés)'};
   const items={
     1:rows.filter(r=>r.lent>0.5).sort((a,b)=>byLoanDate(a.l,b.l)).map(r=>({name:r.l.clientName,v:r.lent,sub:`Prestado el ${r.l.startDate} · total a pagar ${cop(r.l.totalAmount)}`})),
@@ -1245,7 +1246,7 @@ function perCalc(){
 }
 /* ---------- Elegir qué casillas se ven en la pantalla principal ---------- */
 let KH=new Set();try{KH=new Set(JSON.parse(LS('cg_kh')||'[]'))}catch(e){}
-const KN=[['nx','📅 Próximo a cobrar'],['1','Monto prestado / capital en la calle'],['2','Préstamos activos'],['3','Por cobrar'],['5','Interés ganado'],['6','Interés proyectado'],['11','Cuotas cobradas (con interés)'],['7','Mi ganancia cobrada'],['8','Mi ganancia por cobrar'],['9','Mi ganancia pendiente por retirar'],['12','Capital por cobrar'],['13','Monto disponible'],['14','Capital del periodo (cobrado + por cobrar)'],['10','Préstamos realizados / del periodo']];
+const KN=[['nx','📅 Próximo a cobrar'],['1','Monto Prestado'],['2','Préstamos activos'],['3','Por cobrar'],['5','Interés ganado'],['6','Interés proyectado'],['11','Cuotas cobradas (con interés)'],['7','Mi ganancia cobrada'],['8','Mi ganancia por cobrar'],['9','Mi ganancia pendiente por retirar'],['12','Capital por cobrar'],['13','Monto disponible'],['14','Capital del periodo (cobrado + por cobrar)'],['10','Préstamos realizados / del periodo']];
 function khApply(){const c=$('knxc');if(c)c.style.display=KH.has('nx')?'none':'';render()}
 function khSave(){try{SV('cg_kh',JSON.stringify([...KH]))}catch(e){}}
 function khTog(k,v){v?KH.delete(k):KH.add(k);khSave();khApply();khOpen(1)}
@@ -1270,7 +1271,7 @@ function perCalcCap(){const o=capOnly;capOnly=true;try{return perCalc()}finally{
 function kpiCapCard(n){const o=capOnly;capOnly=true;try{n===13?kpiCap():kpiP(n===12?3:6)}finally{capOnly=o}}
 function perApply(){
   perUI();const nxc=$('knxc');if(nxc)nxc.style.display=KH.has('nx')?'none':'';
-  const dflt={1:'Capital en la calle',3:'Por cobrar',5:'Interés ganado',6:'Interés proyectado',7:'Mi ganancia cobrada',8:'Mi ganancia por cobrar',9:'Mi ganancia pendiente por retirar 👆',10:'Préstamos realizados',11:'Cuotas cobradas (con interés)'};
+  const dflt={1:'Monto Prestado',3:'Por cobrar',5:'Interés ganado',6:'Interés proyectado',7:'Mi ganancia cobrada',8:'Mi ganancia por cobrar',9:'Mi ganancia pendiente por retirar 👆',10:'Préstamos realizados',11:'Cuotas cobradas (con interés)'};
   const on=per.t!=='all'||capOnly,C=(on||!KH.has('11'))?perCalc():null;
   const C2=['12','13','14'].some(k=>!KH.has(k))?perCalcCap():null;   // casillas de capital: siempre disponibles junto a las demás
   if(C2){$('k12').textContent=cop(C2.V[3]);$('k13').textContent=cop(C2.V[5]);$('k14').textContent=cop(C2.V[6])}
@@ -1379,7 +1380,7 @@ function kpi(n){
   const R=loans.map(l=>({l,f:fig(l)}));let title,note,rows=[];
   const add=(x,v,sub)=>{if(v>0.5||n===2||n===10)rows.push({name:x.l.clientName,v,sub})};
   R.forEach(x=>{const l=x.l,f=x.f;
-    if(n===1&&f.active)add(x,l.principal,`Prestado el ${l.startDate} · total a pagar ${cop(l.totalAmount)}`);
+    if(n===1)add(x,l.principal,`Prestado el ${l.startDate} · total a pagar ${cop(l.totalAmount)} · ${f.active?'activo':'pagado'}`);
     if(n===2&&f.active)add(x,f.s.rem,`Saldo por pagar · ${f.s.next?'próxima cuota '+f.s.next:''}`);
     if(n===3&&f.active)add(x,f.s.rem,`Total ${cop(l.totalAmount)} − abonado ${cop(f.s.paid)}`);
     if(n===5)add(x,f.intE,`Interés de las cuotas ${cop(f.e)}${f.s.ixp?' + pagos de solo interés '+cop(f.s.ixp):''}`);
@@ -1387,7 +1388,7 @@ function kpi(n){
     if(n===8)add(x,f.gP,`${pp(l)}% del interés que falta (${cop(f.intP)})`);
     if(n===10)add(x,l.principal,`Prestado el ${l.startDate} · ${f.active?'activo':'pagado'}`);
   });
-  ({1:()=>{title='Capital en la calle';note='Capital prestado de los préstamos que aún no están pagados.'},
+  ({1:()=>{title='Monto Prestado';note='Todo el capital que has prestado (préstamos activos y pagados).'},
     2:()=>{title='Préstamos activos';note='Préstamos que todavía tienen saldo por pagar.'},
     3:()=>{title='Por cobrar';note='Lo que falta por pagar de los préstamos activos (capital + interés).'},
     5:()=>{title='Interés ganado';note='Parte de lo abonado que corresponde a interés, más los pagos de solo interés.'},
