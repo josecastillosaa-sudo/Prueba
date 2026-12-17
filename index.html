@@ -226,7 +226,7 @@ body.locked>header,body.locked>main{visibility:hidden}
 </div></div>
 <div class="modal" id="mCe"><div class="box">
   <h3 id="cet">Nuevo cliente</h3><input type="hidden" id="cei">
-  <label>Nombre</label><input id="cen" oninput="cliDupShow()"><div id="cdup" style="display:none;margin-top:6px;padding:8px 10px;border-radius:10px;background:#fee2e2;color:#991b1b;font-weight:600;font-size:14px"></div>
+  <label>Nombre</label><input id="cen"><div id="cdup" style="display:none;margin-top:6px;padding:8px 10px;border-radius:10px;background:#fee2e2;color:#991b1b;font-weight:600;font-size:14px"></div>
   <label>Teléfono</label><input id="cep" inputmode="tel">
   <label>Cédula</label><input id="cecd" inputmode="numeric" oninput="cliDupShow()">
   <label>Dirección</label><input id="cedr">
@@ -1041,9 +1041,9 @@ function cliEdit(id){
 }
 const cdn=x=>String(x||'').replace(/\D/g,'');
 function cliDup(){                   // cliente ya guardado con el mismo nombre o la misma cédula (distinto del que se está editando)
-  const id=$('cei').value,n=nk($('cen').value),cd=cdn($('cecd').value);
-  const byN=n&&clients.find(x=>x.id!==id&&nk(x.name)===n),byC=cd.length>=5&&clients.find(x=>x.id!==id&&cdn(x.cedula)===cd);
-  return byN?{c:byN,why:'el mismo nombre'}:byC?{c:byC,why:'la misma cédula'}:null;
+  const id=$('cei').value,cd=cdn($('cecd').value);   // solo cuenta la cédula del cliente (no la de la referencia familiar); el nombre puede repetirse
+  const byC=cd.length>=5&&clients.find(x=>x.id!==id&&cdn(x.cedula)===cd);
+  return byC?{c:byC,why:'la misma cédula'}:null;
 }
 function cliDupShow(){const d=cliDup(),e=$('cdup');if(!e)return;
   e.style.display=d?'block':'none';if(d)e.textContent=`⚠️ Ya está guardado: ${d.c.name}${d.c.cedula?' · Cédula '+d.c.cedula:''} (${d.why}). No lo vuelvas a ingresar.`}
