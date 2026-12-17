@@ -1460,7 +1460,7 @@ function pdfCard(l){
     txt(fdate(r.date),84,y+16,10,'#334155');
     det[i].forEach((d,k)=>{const c=d.g?'#94a3b8':'#92400e';if(d.l)txt(d.l,84,y+24+k*8,6.5,c);if(d.r)txt(d.r,VX,y+24+k*8,6.5,c,1,'r')});
     txt(cop(r.k==='ok'?r.amt:r.rest),VX,y+16,10,'#0f172a',1,'r');
-    if(!l.pdfSim){const c=r.np?['No pagó','#fee2e2','#991b1b']:r.int?(NI?['No pagada','#fee2e2','#991b1b']:['Solo interés','#fef3c7','#92400e']):r.split?['Abono parcial','#fef3c7','#92400e']:(r.k!=='ok'&&r.part>0.5)?['Abono','#fef3c7','#92400e']:ST[r.k];box(262,y+5,74,15,c[1]);txt(c[0],299,y+16,8,c[2],1,'c')}
+    if(!l.pdfSim){const c=r.np?['No pagó','#fee2e2','#991b1b']:r.int?(NI?['Interés','#fef3c7','#92400e']:['Solo interés','#fef3c7','#92400e']):r.split?['Abono parcial','#fef3c7','#92400e']:(r.k!=='ok'&&r.part>0.5)?['Abono','#fef3c7','#92400e']:ST[r.k];box(262,y+5,74,15,c[1]);txt(c[0],299,y+16,8,c[2],1,'c')}
   });
   const y=R0+TH+24;
   box(16,y-14,328,1,'#cbd5e1');
