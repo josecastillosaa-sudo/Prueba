@@ -386,11 +386,15 @@ function alloc(l){
   // Si varias seguidas no pagan, los intereses se van sumando: la siguiente cuota recibe un interés por cada cuota seguida sin pagar.
   // Ej. interés 45: la 1ª pasa 45 a la 2ª (180); la 2ª pasa 2×45 = 90 a la 3ª (135 + 90 = 225)
   const npTo={},npAdd={},npL=[],I=intPer(l),late=[];let pq=-9,run=0,pAdd=0;
-  const npApply=q=>{const add=npAdd[q],bs=Number(l.installmentAmount)||0;amt.push(bs);org.push(bs);cov.push(0);ipay.push(0);int.push(false);split.push(0);   // cada «No pagó» agrega una cuota más al final
-    amt[q+1]+=add;org[q+1]+=add;npTo[q]=q+2};
+  const pend={};    // interés de un «No pagó» que cae en una cuota que aún no existe: se suma cuando la cuota nace (así un pago de solo interés la incluye)
+  const mkc=v=>{amt.push(v);org.push(v);cov.push(0);ipay.push(0);int.push(false);split.push(0);const j=amt.length-1;if(pend[j]){amt[j]+=pend[j];org[j]+=pend[j];delete pend[j]}};
+  const npApply=q=>{const add=npAdd[q],bs=Number(l.installmentAmount)||0;mkc(bs);   // cada «No pagó» agrega una cuota más al final
+    if(pend[q+1]===undefined&&q+1<amt.length&&!npDone[q]){amt[q+1]+=add;org[q+1]+=add}
+    npDone[q]=1;npTo[q]=q+2};
+  const npDone={};
   Object.keys(l.ov||{}).filter(k=>l.ov[k]==='np').map(Number).sort((a,b)=>a-b).forEach(n=>{const q=n-1;if(q<0)return;
     const chain=q===pq+1;run=chain?run+1:1;const add=run*I;pq=q;pAdd=add;npAdd[q]=add;
-    if(q<amt.length){npL.push(q);npApply(q)}else late.push(q)});   // cuotas que nacen de abonos/intereses (extras): se aplican al final
+    if(q<amt.length){npL.push(q);npApply(q)}else{late.push(q);pend[q+1]=(pend[q+1]||0)+add}});   // cuotas que nacen de abonos/intereses (extras)
   (l.payments||[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(p=>{
     const open=i=>amt[i]-cov[i]>0.5;
     if(p.pin&&p.pin.length){               // abono fijado a cuotas concretas: no lo mueven los demás abonos
@@ -398,14 +402,14 @@ function alloc(l){
       p.pin.forEach((e,k)=>{const s=e.n-1;if(s<0||s>=amt.length)return;const x=Math.min(e.a,Math.max(0,amt[s]-cov[s]));cov[s]+=x;rec.parts[s]=(rec.parts[s]||0)+x;
         if(e.close&&amt[s]-cov[s]>0.5){const mv=amt[s]-cov[s],t=(e.to||0)-1;amt[s]=cov[s];split[s]=mv;
           if(t>=0&&t<amt.length&&t!==s){amt[t]+=mv;org[t]+=mv;sto[s]=t+1}   // lo que faltó se suma a otra cuota elegida
-          else{amt.push(mv);org.push(mv);cov.push(0);ipay.push(0);int.push(false);split.push(0)}}});
+          else{mkc(mv)}}});
       return;
     }
     if(p.kind==='interes'){                // solo interés: esa cuota queda saldada en interés y su valor pasa a una cuota nueva al final
       const tg=p.man||p.cn;let f=tg&&tg-1<amt.length&&open(tg-1)?tg-1:cov.findIndex((c,i)=>open(i));
       if(f<0){map[p.id]={f:-1,defer:true,tail:[]};return}
       const moved=amt[f]-cov[f];ipay[f]+=Number(p.amount);int[f]=true;amt[f]=cov[f];
-      amt.push(moved);org.push(moved);cov.push(0);ipay.push(0);int.push(false);split.push(0);
+      mkc(moved);
       map[p.id]={f,defer:true,tail:[],to:amt.length};return;
     }
     const f=cov.findIndex((c,i)=>open(i));
@@ -415,7 +419,8 @@ function alloc(l){
     for(let j=amt.length-1;j>f&&a>0.5;j--){const y=Math.min(a,amt[j]-cov[j]);if(y>0){cov[j]+=y;a-=y;rec.tail.push(j);rec.parts[j]=y}} // sobrante: desde la última hacia atrás
     rec.sur=rec.tail.reduce((q,j)=>q+rec.parts[j],0);rec.short=Math.max(0,amt[f]-cov[f]);
   });
-  late.forEach(q=>{if(q<amt.length){npL.push(q);npApply(q)}});
+  late.forEach(q=>{if(q<amt.length){npL.push(q);const bs=Number(l.installmentAmount)||0;mkc(bs);   // «No pagó» en una cuota extra: agrega una cuota al final
+    if(pend[q+1]!==undefined&&q+1<amt.length){amt[q+1]+=pend[q+1];org[q+1]+=pend[q+1];delete pend[q+1]}npTo[q]=q+2}});
   const np={};npL.forEach(q=>{if(amt[q]-cov[q]>0.5)np[q]=true});   // se ve «No pagó» solo mientras la cuota siga abierta
     return{amt,cov,map,org,ipay,int,split,sto,np,npTo,npAdd};
 }
