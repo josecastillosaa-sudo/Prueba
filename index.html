@@ -743,7 +743,7 @@ async function setOv(id,n,v){
 /* ---------- Marcar varias cuotas desde el calendario ---------- */
 let calSel=new Set();
 function calTog(key,on){on?calSel.add(key):calSel.delete(key);cal()}
-function calAll(on){calSel=new Set();if(on)calDay().forEach(x=>{if(x.c.k!=='ok'&&!x.c.int)calSel.add(x.l.id+'|'+x.c.n)});cal()}   // sin cuota pagada ni con interés pagado
+function calAll(on){calSel=new Set();if(on)calDay().forEach(x=>{if(x.c.k!=='ok'&&!x.c.int&&!x.c.np)calSel.add(x.l.id+'|'+x.c.n)});cal()}   // sin cuota pagada ni con interés pagado
 function calDay(){const r=[];loans.forEach(l=>sched(l).forEach(c=>{if(c.date===csel)r.push({l,c})}));return r}
 function calApply(v){
   const items=[...calSel].map(k=>{const [id,n]=k.split('|');return{id,n:+n}}).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:a.n-b.n);
@@ -846,9 +846,10 @@ function cal(){
   const dsum=it.filter(x=>x.c.k!=='ok').reduce((a,x)=>a+x.c.rest,0);
   $('cdt').textContent=csel?'Cuotas del '+csel+(dsum?' · por cobrar '+cop(dsum):''):'Selecciona un día';
   const ord={late:0,pend:1,ok:2};
-  it.sort((a,b)=>ord[a.c.k]-ord[b.c.k]||a.l.clientName.localeCompare(b.l.clientName));
+  const oo=x=>x.c.np?2:ord[x.c.k];
+  it.sort((a,b)=>oo(a)-oo(b)||a.l.clientName.localeCompare(b.l.clientName));
   const npend=new Set(it.filter(x=>x.c.k!=='ok').map(x=>nk(x.l.clientName))).size;
-  const nsel=[...calSel].filter(k=>it.some(x=>x.l.id+'|'+x.c.n===k)).length,nsl=it.filter(x=>x.c.k!=='ok'&&!x.c.int).length;
+  const nsel=[...calSel].filter(k=>it.some(x=>x.l.id+'|'+x.c.n===k)).length,nsl=it.filter(x=>x.c.k!=='ok'&&!x.c.int&&!x.c.np).length;
   const bar=it.length?`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><label style="display:flex;gap:6px;align-items:center;margin:0;font-weight:600"><input type="checkbox" ${nsl&&nsel===nsl?'checked':''} onchange="calAll(this.checked)" style="width:22px;height:22px;margin:0"> Todos</label><span class="sm" style="margin-left:auto">${nsel} seleccionado${nsel===1?'':'s'}</span></div>`
     +(nsel?`<div style="display:flex;gap:6px;margin-bottom:8px;position:sticky;top:0;z-index:5"><button style="flex:1;padding:9px 4px;background:#059669" onclick="calApply('ok')">✅ Pagada</button><button style="flex:1;padding:9px 4px;background:#d97706" onclick="calApply('late')">💰 Interés</button><button style="flex:1;padding:9px 4px;background:#2563eb" onclick="calApply('pend')">🔵 Pendiente</button><button style="flex:1;padding:9px 4px;background:#dc2626" onclick="calApply('np')">🔴 No pagó</button></div>`:''):'';
   $('cl').innerHTML=bar+(npend?`<button style="width:100%;margin-bottom:8px;background:#16a34a" onclick="calMsg()">💬 Enviar mensaje por WhatsApp a ${npend} cliente${npend===1?'':'s'}</button>`:'')+(it.length?it.map(({l,c})=>calItem(l,c)).join(''):'<p class="sm">No hay cuotas este día.</p>');
@@ -925,7 +926,7 @@ function abNotes(l){                  // novedades de abonos por cuota: abono ma
 function calItem(l,c){               // checkbox para marcar + nombre del cliente (abre el historial) + cuota
   const val=c.int?c.ip:(c.k==='ok'?c.amt:c.rest),key=l.id+'|'+c.n,on=calSel.has(key),ok=c.k==='ok';
   return `<div class="card" style="margin-bottom:6px;display:flex;gap:10px;align-items:center;${on&&!ok?'background:#e2e8f0;':''}">
-    ${ok||c.int?'':`<input type="checkbox" ${on?'checked':''} onchange="calTog('${key}',this.checked)" style="width:26px;height:26px;flex:none;margin:0">`}
+    ${ok||c.int||c.np?'':`<input type="checkbox" ${on?'checked':''} onchange="calTog('${key}',this.checked)" style="width:26px;height:26px;flex:none;margin:0">`}
     <div style="flex:1;cursor:pointer" onclick="close_('mCal');HBACK=true;hist('${l.id}')"><b style="${ok?'color:#059669':''}">${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}${c.int?' · interés pagado '+cop(c.ip):''}</div>${(abNotes(l)[c.n-1]||[]).map(t=>`<div class="sm" style="color:#047857;font-weight:600">💵 ${esc(t)}</div>`).join('')}</div>
     <div style="text-align:right"><b style="${ok?'color:#059669':''}">${cop(val)}</b><div>${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés</span>`:`<span class="pill ${CBL(c)[0]}">${CBL(c)[1]}</span>`}</div></div></div>`;
 }
