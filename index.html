@@ -923,7 +923,7 @@ function abNotes(l){                  // novedades de abonos por cuota: abono ma
   return out;
 }
 function calItem(l,c){               // checkbox para marcar + nombre del cliente (abre el historial) + cuota
-  const val=c.k==='ok'?c.amt:c.rest,key=l.id+'|'+c.n,on=calSel.has(key),ok=c.k==='ok';
+  const val=c.int?c.ip:(c.k==='ok'?c.amt:c.rest),key=l.id+'|'+c.n,on=calSel.has(key),ok=c.k==='ok';
   return `<div class="card" style="margin-bottom:6px;display:flex;gap:10px;align-items:center;${on&&!ok?'background:#e2e8f0;':''}">
     ${ok||c.int?'':`<input type="checkbox" ${on?'checked':''} onchange="calTog('${key}',this.checked)" style="width:26px;height:26px;flex:none;margin:0">`}
     <div style="flex:1;cursor:pointer" onclick="close_('mCal');HBACK=true;hist('${l.id}')"><b style="${ok?'color:#059669':''}">${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}${c.int?' · interés pagado '+cop(c.ip):''}</div>${(abNotes(l)[c.n-1]||[]).map(t=>`<div class="sm" style="color:#047857;font-weight:600">💵 ${esc(t)}</div>`).join('')}</div>
