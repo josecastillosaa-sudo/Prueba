@@ -935,7 +935,8 @@ function calRemind(id,n){
   openWa(l,`Hola ${l.clientName.split(' ')[0]}, te recordamos que tu cuota ${n}/${tot(l)} por ${cop(c.rest)} vence el ${c.date.split('-').reverse().join('/')}. Gracias. — CastPrest`);
 }
 function openSim(){
-  if($('si').dataset.u!==UP){$('si').value=LS('cg_ir')||20;$('scu').value=6;$('si').dataset.u=UP}   // propone el último interés usado; lo puedes cambiar
+  if($('si').dataset.u!==UP){$('scu').value=6;$('si').dataset.u=UP}
+  $('si').value=20;   // cada vez que se abre el simulador el interés vuelve a 20 %; lo puedes cambiar mientras lo usas
   if(!$('sd').value||$('sd').value<today())$('sd').value=today();
   simRender();open_('mSim');
 }
