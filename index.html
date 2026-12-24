@@ -378,6 +378,7 @@ function dueDate(l,i,shift){
     :(l.firstDue?addP(l.firstDue,l.frequency,i-1):addP(l.startDate,l.frequency,i));
   return k?addP(base,l.frequency==='personalizada'?'mensual':l.frequency,k):base;
 }
+let noMora=0;   // >0: ignora el interés por días de mora (lo usan las acciones de marcar cuotas)
 function alloc(l){
   const n=l.installments,ex=Number(l.extra1)||0,amt=Array.from({length:n},(_,i)=>Math.max(0,i===n-1?l.totalAmount-ex-l.installmentAmount*(n-1):l.installmentAmount));
   if(ex)amt[0]+=ex;   // interés por días extra: se cobra en la cuota 1
@@ -422,7 +423,19 @@ function alloc(l){
   late.forEach(q=>{if(q<amt.length){npL.push(q);const bs=Number(l.installmentAmount)||0;mkc(bs);   // «No pagó» en una cuota extra: agrega una cuota al final
     if(pend[q+1]!==undefined&&q+1<amt.length){amt[q+1]+=pend[q+1];org[q+1]+=pend[q+1];delete pend[q+1]}npTo[q]=q+2}});
   const np={};npL.forEach(q=>{if(amt[q]-cov[q]>0.5)np[q]=true});   // se ve «No pagó» solo mientras la cuota siga abierta
-    return{amt,cov,map,org,ipay,int,split,sto,np,npTo,npAdd};
+  // Mora: si el día de pago pasó y la cuota sigue sin ningún pago, queda en «Interés + días»: se cobra el interés del periodo más el interés por los días de atraso,
+  // y el valor de la cuota pasa íntegro a una cuota nueva al final.
+  const mora={};
+  if(!noMora&&l.frequency!=='diaria'){
+    const pd=l.frequency==='semanal'?7:(l.frequency==='mensual'||l.frequency==='personalizada')?30:15,I0=intPer(l),n0=amt.length,td=new Date(today()+'T00:00:00');
+    for(let f=0;f<n0;f++){
+      const dt=dueDate(l,f+1);if(dt>=today())continue;
+      if(amt[f]-cov[f]<=0.5||cov[f]>0.5||np[f]||int[f])continue;
+      const days=Math.round((td-new Date(dt+'T00:00:00'))/864e5),dd=Math.round(I0*days/pd/100)*100,val=I0+dd,moved=amt[f];
+      mora[f]={days,dd,I:I0,val};amt[f]=val;org[f]=val;mkc(moved);
+    }
+  }
+    return{amt,cov,map,org,ipay,int,split,sto,np,npTo,npAdd,mora};
 }
 const tot=l=>alloc(l).amt.length;
 function st(l){
@@ -437,15 +450,15 @@ function st(l){
   return{paid,rem,label,next,ixp,k,due,plus};
 }
 function sched(l){
-  const {amt,cov,org,ipay,int,split,sto,np,npTo,npAdd}=alloc(l);
+  const {amt,cov,org,ipay,int,split,sto,np,npTo,npAdd,mora}=alloc(l);
   return amt.map((a,i)=>{
     const need=Math.max(0,a-cov[i]),date=dueDate(l,i+1),ok=need<=0.5,o=(l.payments||[]).some(p=>p.man===i+1);
     const k=ok?'ok':(np[i]||date<today()?'late':'pend');
-    return{n:i+1,date,amt:org[i],rest:need,k,part:ok?0:cov[i],def:false,orig:date,ip:ipay[i],int:int[i],split:split[i],splitTo:sto[i]||0,np:!!np[i],npTo:npTo[i]||0,npAdd:npAdd[i]||0,extra:i>=l.installments,man:o};
+    return{n:i+1,date,amt:org[i],rest:need,k,part:ok?0:cov[i],def:false,orig:date,ip:ipay[i],int:int[i],split:split[i],splitTo:sto[i]||0,np:!!np[i],npTo:npTo[i]||0,npAdd:npAdd[i]||0,extra:i>=l.installments,man:o,mora:mora[i]||null};
   });
 }
 const CB={ok:['paid','Pagada'],late:['overdue','Vencida'],pend:['pendb','Pendiente']};
-const CBL=c=>c.np?['overdue','No pagó']:CB[c.k];
+const CBL=c=>c.np?['overdue','No pagó']:c.mora?['overdue','Interés + '+c.mora.days+' día'+(c.mora.days===1?'':'s')]:CB[c.k];
 const LB={active:'Al día',overdue:'Vencido',paid:'Pagado'};
 const PL={diaria:'diarias',semanal:'semanales',quincenal:'quincenales','q5-20':'quincenales','q1-15':'quincenales','q15-30':'quincenales','q25-10':'quincenales',personalizada:'personalizadas',mensual:'mensuales'};
 
@@ -633,9 +646,9 @@ function manPays(l,n){                 // abonos necesarios para dejar pagadas l
 }
 function ovModal(id,n){
   const l=loans.find(x=>x.id===id),c=sched(l)[n-1];
-  const intr=intPer(l);
+  const intr=intPer(l)+(((sched(l)[n-1]||{}).mora||{}).dd||0);
   const plan=unPlan(l,n),base={...l,payments:applyPlan(l,plan)};
-  const bc=sched(base)[n-1],pay=bc&&bc.rest>0.5?Math.round(bc.rest):0;
+  const bc=(noMora++,(()=>{try{return sched(base)[n-1]}finally{noMora--}})()),pay=bc&&bc.rest>0.5?Math.round(bc.rest):0;
   const cur=c.int?'Interés pagado':c.np?'No pagó':c.split?'Abono parcial':CB[c.k][1];
   $('ovt').textContent='Cuota '+n+'/'+tot(l)+' · '+esc(l.clientName);
   $('ovs').textContent='Vence '+c.date+' · '+cop(c.amt)+' · actual: '+cur+(c.man?' (marcada a mano)':'');
@@ -705,7 +718,11 @@ function abSave(){
   (l.payments=l.payments||[]).push({id:uid(),amount:a,date:today(),method:'Transferencia',note:'Abono a la cuota '+AB.n,kind:'cuota',pin:P.pin});
   keep();render();close_('mOv');hist(l.id);toast('Abono registrado');push('saveLoan',l);
 }
-function markCore(l,n,v){            // aplica Pagada / Pago de interés / Pendiente a la cuota n; devuelve {msg,amt}
+function markCore(l,n,v){            // envoltura: las acciones trabajan con la cuota original (sin mora); el pago de interés incluye los días de mora
+  const cm=sched(l)[n-1],dd=cm&&cm.mora?cm.mora.dd:0;noMora++;
+  try{return markCore0(l,n,v,dd)}finally{noMora--}
+}
+function markCore0(l,n,v,dd){            // aplica Pagada / Pago de interés / Pendiente a la cuota n; devuelve {msg,amt}
   const c=sched(l)[n-1];if(!c)return{msg:'',amt:0};
   const plan=unPlan(l,n),pls=applyPlan(l,plan);let msg='',amt=0;
   const hadNp=!!(l.ov&&l.ov[n]==='np');
@@ -724,7 +741,7 @@ function markCore(l,n,v){            // aplica Pagada / Pago de interés / Pendi
   }else{
     if(c.int)msg='La cuota ya tiene el interés pagado';
     else if(c.k==='ok'&&!plan.any)msg='La cuota ya está pagada con abonos';
-    else{l.payments=pls;amt=intPer(l);
+    else{l.payments=pls;amt=intPer(l)+(dd||0);
       l.payments.push({id:uid(),amount:amt,date:today(),method:'Transferencia',note:'Cuota '+n+': pago de interés',kind:'interes',man:n});msg='Cuota '+n+': interés de '+cop(amt)+' registrado, se suma una cuota al final'}
   }
   return{msg,amt};
@@ -927,7 +944,7 @@ function calItem(l,c){               // checkbox para marcar + nombre del client
   const val=c.int?c.ip:(c.k==='ok'?c.amt:c.rest),key=l.id+'|'+c.n,on=calSel.has(key),ok=c.k==='ok';
   return `<div class="card" style="margin-bottom:6px;display:flex;gap:10px;align-items:center;${on&&!ok?'background:#e2e8f0;':''}">
     ${ok||c.int||c.np?'':`<input type="checkbox" ${on?'checked':''} onchange="calTog('${key}',this.checked)" style="width:26px;height:26px;flex:none;margin:0">`}
-    <div style="flex:1;cursor:pointer" onclick="close_('mCal');HBACK=true;hist('${l.id}')"><b style="${ok?'color:#059669':''}">${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}${c.int?' · interés pagado '+cop(c.ip):''}</div>${(abNotes(l)[c.n-1]||[]).map(t=>`<div class="sm" style="color:#047857;font-weight:600">💵 ${esc(t)}</div>`).join('')}</div>
+    <div style="flex:1;cursor:pointer" onclick="close_('mCal');HBACK=true;hist('${l.id}')"><b style="${ok?'color:#059669':''}">${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}${c.int?' · interés pagado '+cop(c.ip):''}${c.mora?` · interés ${cop(c.mora.I)} + ${c.mora.days} día${c.mora.days===1?'':'s'} (${cop(c.mora.dd)})`:''}</div>${(abNotes(l)[c.n-1]||[]).map(t=>`<div class="sm" style="color:#047857;font-weight:600">💵 ${esc(t)}</div>`).join('')}</div>
     <div style="text-align:right"><b style="${ok?'color:#059669':''}">${cop(val)}</b><div>${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés</span>`:`<span class="pill ${CBL(c)[0]}">${CBL(c)[1]}</span>`}</div></div></div>`;
 }
 function calRemind(id,n){
