@@ -333,7 +333,7 @@ async function push(body,onFail){
 }
 function syncWhy(e){   // explica por qué falló la sincronización (antes solo decía «Sin conexión»)
   const m=String(e&&e.message||e);
-  if(m==='unauthorized')return['Token incorrecto','El token no coincide con el de esa hoja: copia el valor de TOKEN que está en el Code.gs de ESA hoja (línea 5).'];
+  if(m==='unauthorized')return['Token incorrecto','El token no coincide con el de esa hoja: copia el valor de TOKEN que está en el Code.gs de ESA hoja (línea 5). Si lo acabas de cambiar en el script, hay que volver a implementar: Implementar → Administrar implementaciones → ✏️ → Versión: Nueva versión.'];
   if(m==='unknown_action')return['Script desactualizado','El script de esa hoja es una versión vieja: pega el último Code.gs y vuelve a implementarlo (Nueva versión).'];
   if(/Unexpected token|JSON|<html|DOCTYPE/i.test(m))return['URL sin acceso','La URL no devolvió datos: implementa el script con acceso «Cualquier persona» y usa la URL que termina en /exec.'];
   if(/Failed to fetch|NetworkError|Load failed|TypeError/i.test(m))return['URL o internet','No se pudo abrir la URL: revisa que esté completa (termina en /exec), que el script esté implementado como «Cualquier persona» y que tengas internet.'];
@@ -1603,7 +1603,7 @@ async function cfgTest(){   // diagnóstico paso a paso con la URL y el token es
   try{
     const r=await fetch(u+'?token='+encodeURIComponent(t)+'&owner='+encodeURIComponent(UP)+(isLegacy()?'&legacy=1':'')),x=await r.text();let j;
     try{j=JSON.parse(x)}catch(_){L[2]='3) Datos: ❌ respondió algo que no es JSON: '+x.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,140);say();return}
-    if(!j.ok){L[2]='3) Datos: ❌ '+(j.error==='unauthorized'?'el token no coincide con el TOKEN de ese script.':'el script respondió: '+j.error);say();return}
+    if(!j.ok){L[2]='3) Datos: ❌ '+(j.error==='unauthorized'?'el token no coincide con el TOKEN de ese script (si lo cambiaste en el script, vuelve a implementar como Nueva versión: sin eso el cambio no se aplica).':'el script respondió: '+j.error);say();return}
     L[2]='3) Datos: ✅ ok ('+(j.loans||[]).length+' préstamos en esa hoja)';
   }catch(_){L[2]='3) Datos: ❌ el script existe pero no deja leer la respuesta: casi siempre es que no está implementado con acceso «Cualquier persona», o que tiene un error (en Apps Script → Ejecuciones se ve cuál). Vuelve a implementar como Nueva versión.';say();return}
   say();
