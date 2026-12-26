@@ -330,6 +330,14 @@ async function push(body,onFail){
   try{status('wait','Guardando…');await api(body);status('ok','Sincronizado')}
   catch(e){onFail&&onFail();SV('cg_dirty','1');status('err','Sin conexión');toast('Quedó guardado solo en este equipo')}
 }
+function syncWhy(e){   // explica por qué falló la sincronización (antes solo decía «Sin conexión»)
+  const m=String(e&&e.message||e);
+  if(m==='unauthorized')return['Token incorrecto','El token no coincide con el de esa hoja: copia el valor de TOKEN que está en el Code.gs de ESA hoja (línea 5).'];
+  if(m==='unknown_action')return['Script desactualizado','El script de esa hoja es una versión vieja: pega el último Code.gs y vuelve a implementarlo (Nueva versión).'];
+  if(/Unexpected token|JSON|<html|DOCTYPE/i.test(m))return['URL sin acceso','La URL no devolvió datos: implementa el script con acceso «Cualquier persona» y usa la URL que termina en /exec.'];
+  if(/Failed to fetch|NetworkError|Load failed|TypeError/i.test(m))return['URL o internet','No se pudo abrir la URL: revisa que esté completa (termina en /exec), que el script esté implementado como «Cualquier persona» y que tengas internet.'];
+  return['Error: '+m.slice(0,40),'Error de sincronización: '+m];
+}
 async function load(){
   if(!UP)return;
   if(!syncOn()){status('local','Solo local');return}
@@ -349,7 +357,7 @@ async function load(){
     if(sv('caps')!==undefined){try{const v=sv('caps');caps=typeof v==='string'?JSON.parse(v):v;if(!Array.isArray(caps))caps=[];keepCaps()}catch(_){}}else if(caps.length)pushCaps();
     ensureClients();
     status('ok','Sincronizado'); render();
-  }catch(e){status('err','Sin conexión')}
+  }catch(e){const w=syncWhy(e);status('err',w[0]);toast(w[1])}
 }
 
 /* ---------- Cálculos ---------- */
