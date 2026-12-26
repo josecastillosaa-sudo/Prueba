@@ -1592,7 +1592,9 @@ function cfgCopy(id){const v=$(id).value;if(!v)return toast('No hay nada que cop
 function cfgCopyOld(id,ok){const e=$(id),t=e.type;e.type='text';e.select();try{document.execCommand('copy');ok()}catch(_){toast('No se pudo copiar')}e.type=t;e.blur()}
 function saveCfg(){
   if(!$('cfgun').checked)return toast('Marca la casilla para editar');
-  cfg.url=$('cu').value.trim();cfg.token=$('ct').value.trim();SV('cg_url',cfg.url);SV('cg_token',cfg.token);
+  const nu=$('cu').value.trim();
+  if(nu&&!/^https:\/\/script\.google\.com\/(a\/[^\/]+\/)?macros\/s\/[\w-]+\/exec$/.test(nu))return toast(/docs\.google\.com/.test(nu)?'Esa es la dirección de la hoja, no del script. Necesitas la URL de la implementación (Apps Script → Implementar), que termina en /exec.':'La URL no es válida: debe ser la de la implementación del script, con la forma https://script.google.com/macros/s/…/exec');
+  cfg.url=nu;cfg.token=$('ct').value.trim();SV('cg_url',cfg.url);SV('cg_token',cfg.token);
   if(loans.length)SV('cg_dirty','1');close_('cfg');load();syncContact();
 }
 /* ---------- Usuarios y sesión (almacenamiento local) ---------- */
