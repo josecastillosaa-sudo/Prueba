@@ -200,7 +200,8 @@ body.locked>header,body.locked>main{visibility:hidden}
   <label>Clave secreta (TOKEN)</label><div style="display:flex;gap:6px"><input id="ct" type="password" style="margin:0"><button class="s" style="width:auto" onclick="cfgCopy('ct')">Copiar</button></div>
   <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="cfgun" style="width:auto" onchange="cfgLock()"> 🔓 Quiero editar o borrar la conexión</label>
   <div class="sm" id="cfgh">🔒 Protegida: solo puedes copiarla.</div>
-  <div class="row" style="margin-top:10px"><button id="cfgsv" onclick="saveCfg()">Guardar y sincronizar</button></div>
+  <div class="row" style="margin-top:10px"><button id="cfgsv" onclick="saveCfg()">Guardar y sincronizar</button><button style="background:#475569" onclick="cfgTest()">🔎 Probar conexión</button></div>
+  <p class="sm" id="cfgdx" style="margin:8px 0 0;white-space:pre-wrap"></p>
 </div></div>
 
 <div class="modal" id="mSim"><div class="box">
@@ -1590,6 +1591,23 @@ function cfgOpen(){$('cu').value=cfg.url;$('ct').value=cfg.token;$('cfgun').chec
 function cfgCopy(id){const v=$(id).value;if(!v)return toast('No hay nada que copiar');
   const ok=()=>toast('Copiado');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(ok,()=>cfgCopyOld(id,ok));else cfgCopyOld(id,ok)}
 function cfgCopyOld(id,ok){const e=$(id),t=e.type;e.type='text';e.select();try{document.execCommand('copy');ok()}catch(_){toast('No se pudo copiar')}e.type=t;e.blur()}
+async function cfgTest(){   // diagnóstico paso a paso con la URL y el token escritos en pantalla (sin guardarlos)
+  const u=$('cu').value.trim(),t=$('ct').value.trim(),o=$('cfgdx'),L=[];const say=()=>{o.textContent=L.join('\n')};
+  if(!u){o.textContent='Escribe la URL primero.';return}
+  if(!/^https:\/\/script\.google\.com\/(a\/[^\/]+\/)?macros\/s\/[\w-]+\/exec$/.test(u)){o.textContent='❌ La URL no tiene la forma de una implementación (…/macros/s/…/exec).';return}
+  L.push('1) Internet…');say();
+  try{await fetch('https://script.google.com/favicon.ico',{mode:'no-cors'});L[0]='1) Internet: ✅ ok'}catch(_){L[0]='1) Internet: ❌ sin conexión a Google. Revisa tus datos o wifi.';say();return}
+  L.push('2) ¿Responde el script?…');say();
+  try{await fetch(u,{mode:'no-cors'});L[1]='2) Script alcanzable: ✅ sí'}catch(_){L[1]='2) Script alcanzable: ❌ no responde (URL mal copiada o implementación borrada).';say();return}
+  L.push('3) ¿Entrega datos?…');say();
+  try{
+    const r=await fetch(u+'?token='+encodeURIComponent(t)+'&owner='+encodeURIComponent(UP)+(isLegacy()?'&legacy=1':'')),x=await r.text();let j;
+    try{j=JSON.parse(x)}catch(_){L[2]='3) Datos: ❌ respondió algo que no es JSON: '+x.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,140);say();return}
+    if(!j.ok){L[2]='3) Datos: ❌ '+(j.error==='unauthorized'?'el token no coincide con el TOKEN de ese script.':'el script respondió: '+j.error);say();return}
+    L[2]='3) Datos: ✅ ok ('+(j.loans||[]).length+' préstamos en esa hoja)';
+  }catch(_){L[2]='3) Datos: ❌ el script existe pero no deja leer la respuesta: casi siempre es que no está implementado con acceso «Cualquier persona», o que tiene un error (en Apps Script → Ejecuciones se ve cuál). Vuelve a implementar como Nueva versión.';say();return}
+  say();
+}
 function saveCfg(){
   if(!$('cfgun').checked)return toast('Marca la casilla para editar');
   const nu=$('cu').value.trim();
