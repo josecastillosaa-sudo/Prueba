@@ -1616,7 +1616,7 @@ function authView(){
   $('at').textContent={register:'Crear cuenta',login:'Iniciar sesión',rec1:'Recuperar contraseña',rec2:'Nueva contraseña'}[m];
   $('as').textContent={register:'Crea tu usuario. Tus datos se guardan aparte de los de otros usuarios.',login:'Ingresa con tu usuario y contraseña.',
     rec1:'Te enviaremos un código de verificación a tu correo.',rec2:'Escribe el código y tu nueva contraseña.'}[m];
-  show('an',reg);show('ac',reg);show('acon',reg);show('alu',!r2);show('alp',lg||reg);show('ar1',r1);show('ar2',r2);show('arem',lg||reg);
+  show('an',reg);show('ac',reg);show('acon',reg);show('alu',!r2);show('alp',lg||reg);show('ar1',false);show('ar2',r2);show('arem',lg||reg);
   $('ab').textContent={register:'Crear cuenta y entrar',login:'Ingresar',rec1:'Enviar código',rec2:'Cambiar contraseña'}[m];
   $('alk').textContent=lg?'¿Olvidaste tu contraseña?':(reg?'Ya tengo cuenta: iniciar sesión':'Volver al inicio de sesión');
   show('alk2',lg);$('alk2').textContent='Crear una cuenta';$('ae').style.color='#f87171';$('ae').textContent='';
@@ -1650,18 +1650,15 @@ async function authGo(){
   }
   fails=0;finishLogin(u);
 }
+const REC_URL='https://script.google.com/macros/s/AKfycby1DdbshaznN4wGfR09D-1ccRE1JjgR5yAN7qQ-ZWUtQ2Oe2swCwMQb7JZopXXR3DCv/exec';
 async function recSend(){
   const u=$('au').value.trim().toLowerCase(),say=(m,c)=>{$('ae').style.color=c||'#f87171';$('ae').textContent=m};
   if(!users.find(x=>x.u===u))return say('Ese usuario no existe en este dispositivo.');
   let url=localStorage.getItem('cg_url@'+u)||'',tok=localStorage.getItem('cg_token@'+u)||'';
-  if(!url){
-    url=$('acu').value.trim();tok=$('act').value.trim();
-    if(!url||!tok)return say('Escribe la URL y el token de tu script para poder enviar el código.');
-    localStorage.setItem('cg_url@'+u,url);localStorage.setItem('cg_token@'+u,tok);
-  }
+  if(!url)url=REC_URL;   // la recuperación usa la URL del script guardada en la app: no pide URL ni token
   cfg.url=url;cfg.token=tok;say('Enviando…','#cbd5e1');
   try{
-    const r=await api({action:'requestCode',user:u,channel:'email'});
+    const lx=users.find(y=>y.u===u),r=await api({action:'requestCode',user:u,channel:'email',email:(lx&&lx.email)||''});   // si el servidor no conoce el correo, usa el de esta cuenta
     recUser=u;authMode='rec2';authView();$('as').textContent='Enviamos un código a '+r.to+'. Vence en 10 minutos.';
   }catch(e){say(errMsg(e.message))}
 }
