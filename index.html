@@ -768,6 +768,7 @@ function markCore0(l,n,v,dd){            // aplica Pagada / Pago de interés / P
   }else{
     if(c.int)msg='La cuota ya tiene el interés pagado';
     else if(c.k==='ok'&&!plan.any)msg='La cuota ya está pagada con abonos';
+    else if(intPer(l)+(dd||0)<=0)msg='El interés de este préstamo es $0: escribe el valor pagado en «Abonos → Solo interés»';
     else{l.payments=pls;amt=intPer(l)+(dd||0);
       l.payments.push({id:uid(),amount:amt,date:today(),method:'Transferencia',note:'Cuota '+n+': pago de interés',kind:'interes',man:n});msg='Cuota '+n+': interés de '+cop(amt)+' registrado, se suma una cuota al final'}
   }
@@ -775,6 +776,8 @@ function markCore0(l,n,v,dd){            // aplica Pagada / Pago de interés / P
 }
 async function setOv(id,n,v){
   const l=loans.find(x=>x.id===id),c=sched(l)[n-1],plan=unPlan(l,n);
+  if((v==='late'||v==='late0')&&!c.int&&intPer(l)+((v==='late'&&c.mora)?c.mora.dd:0)<=0){   // interés calculado en $0: se abre el abono «Solo interés» para escribir el valor
+    close_('mOv');payModal(id);$('pk').value='interes';$('pkh').style.display='';$('pa').value='';toast('El interés calculado de este préstamo es $0: escribe cuánto pagó de interés');return}
   const go=async()=>{
     const r=markCore(l,n,v);
     close_('mOv');keep();render();hist(id);toast(r.msg);
@@ -792,6 +795,7 @@ function calDay(){const r=[];loans.forEach(l=>sched(l).forEach(c=>{if(c.date===c
 function calApply(v){
   const items=[...calSel].map(k=>{const [id,n]=k.split('|');return{id,n:+n}}).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:a.n-b.n);
   if(!items.length)return;
+  if((v==='late'||v==='late0')&&items.some(it=>intPer(loans.find(x=>x.id===it.id))<=0)){toast('Hay préstamos con interés calculado en $0: regístralo cuota por cuota (botón Pago de interés) para escribir el valor');return}
   const sim={};let amt=0,cnt=0,already=0;
   items.forEach(it=>{const L=sim[it.id]||(sim[it.id]=(l=>({...l,payments:(l.payments||[]).map(p=>({...p}))}))(loans.find(x=>x.id===it.id)));
     const r=markCore(L,it.n,v);if(r.amt>0||(v==='pend'&&/vuelve/.test(r.msg)))cnt++;else already++;amt+=r.amt});
