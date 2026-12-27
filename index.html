@@ -1637,7 +1637,7 @@ function authStart(){
   document.body.classList.add('locked');
   const s=localStorage.getItem('cg_sess')||sessionStorage.getItem('cg_sess');
   if(s&&users.find(x=>x.u===s)){boot(s);return}
-  authMode=users.length?'login':'register';authView();open_('lock');
+  authMode='login';authView();open_('lock');   // aunque el equipo sea nuevo: tu usuario y contraseña se buscan en tu hoja
 }
 function authView(){
   const m=authMode,reg=m==='register',r1=m==='rec1',r2=m==='rec2',lg=m==='login',show=(id,v)=>{$(id).style.display=v?'':'none'};
@@ -1673,12 +1673,33 @@ async function authGo(){
   }
   const x=users.find(y=>y.u===u);
   if(!x||await hashPw(p,x.salt)!==x.hash){
+    // no existe en este equipo (o la contraseña cambió en otro): se consulta la cuenta guardada en tu hoja
+    $('ae').style.color='#cbd5e1';$('ae').textContent='Buscando tu cuenta…';
+    const j=await authRemote(u,p);
+    if(j&&j.ok){
+      const rec={id:x?x.id:uid(),u,name:j.name,salt:j.salt,hash:j.hash,email:j.email,cs:true,pv:j.v||0,...(j.legacy?{legacy:true}:{})};
+      if(x)Object.assign(x,rec);else users.push(rec);saveUsers();
+      if(!localStorage.getItem('cg_url@'+u)){localStorage.setItem('cg_url@'+u,REC_URL);localStorage.setItem('cg_token@'+u,j.token)}
+      fails=0;return finishLogin(u);
+    }
+    if(j&&j.error==='locked')return err('Demasiados intentos. Espera 10 minutos.');
     if(++fails>=5){lockUntil=Date.now()+30000;fails=0}
-    return err('Usuario o contraseña incorrectos.');
+    return err('Usuario o contraseña incorrectos.'+(j&&j.error==='net'&&!x?' (No se pudo consultar tu hoja: revisa internet.)':''));
   }
   fails=0;finishLogin(u);
 }
 const REC_URL='https://script.google.com/macros/s/AKfycby1DdbshaznN4wGfR09D-1ccRE1JjgR5yAN7qQ-ZWUtQ2Oe2swCwMQb7JZopXXR3DCv/exec';
+async function authRemote(u,p){   // login contra las cuentas guardadas en el script (sin token): trae nombre, contraseña y conexión
+  try{
+    const post=async b=>(await fetch(REC_URL,{method:'POST',body:JSON.stringify(b)})).json();
+    const s=await post({action:'accountSalt',user:u});if(!s.ok)return{ok:false,error:s.error};
+    return await post({action:'accountLogin',user:u,hash:await hashPw(p,s.salt)});
+  }catch(_){return{ok:false,error:'net'}}
+}
+async function syncAccount(){   // guarda tu cuenta en la hoja para poder entrar desde otro dispositivo
+  const x=me();if(!x||!cfg.url||!cfg.token)return;
+  try{await api({action:'putAccount',user:x.u,name:x.name,salt:x.salt,hash:x.hash,email:x.email||'',legacy:!!x.legacy,ver:x.pv||0})}catch(_){}
+}
 async function recSend(){
   const u=$('au').value.trim().toLowerCase(),say=(m,c)=>{$('ae').style.color=c||'#f87171';$('ae').textContent=m};
   if(!users.find(x=>x.u===u))return say('Ese usuario no existe en este dispositivo.');
@@ -1695,8 +1716,9 @@ async function recDone(){
   if(!/^\d{6}$/.test(code))return say('El código tiene 6 dígitos.');
   if(p.length<6)return say('La contraseña debe tener mínimo 6 caracteres.');
   if(p!==$('anp2').value)return say('Las contraseñas no coinciden.');
-  try{await api({action:'verifyCode',user:recUser,code})}catch(e){return say(errMsg(e.message))}
-  x.salt=rndHex(16);x.hash=await hashPw(p,x.salt);saveUsers();fails=0;lockUntil=0;
+  const ns=rndHex(16),nh=await hashPw(p,ns);let rv;
+  try{rv=await api({action:'resetPw',user:recUser,code,salt:ns,hash:nh})}catch(e){return say(errMsg(e.message))}
+  x.salt=ns;x.hash=nh;x.pv=rv.v||Date.now();saveUsers();fails=0;lockUntil=0;
   $('acd').value=$('anp').value=$('anp2').value='';authMode='login';authView();$('au').value=recUser;
   $('as').textContent='Contraseña cambiada. Ya puedes ingresar.';
 }
@@ -1713,7 +1735,7 @@ function boot(u){
   loans=JSON.parse(LS('cg_loans')||'[]');wd=JSON.parse(LS('cg_wd')||'{}');clients=JSON.parse(LS('cg_clients')||'[]');cap0=+(LS('cg_cap0')||0);caps=JSON.parse(LS('cg_caps')||'[]');rets=JSON.parse(LS('cg_rets')||'[]');filter='all';
   $('bpf').textContent='👤 '+me().name.split(' ')[0];
   document.body.classList.remove('locked');close_('lock');
-  ensureClients();render();load();syncContact();
+  ensureClients();render();load();syncContact();syncAccount();
 }
 function logout(){
   localStorage.removeItem('cg_sess');sessionStorage.removeItem('cg_sess');
@@ -1734,7 +1756,7 @@ async function pfChangePw(){
   const x=me(),a=$('pfa').value,b=$('pfb').value;
   if(await hashPw(a,x.salt)!==x.hash)return toast('La contraseña actual no es correcta');
   if(b.length<6)return toast('La nueva contraseña debe tener mínimo 6 caracteres');
-  x.salt=rndHex(16);x.hash=await hashPw(b,x.salt);saveUsers();$('pfa').value=$('pfb').value='';toast('Contraseña cambiada');
+  x.salt=rndHex(16);x.hash=await hashPw(b,x.salt);x.pv=Date.now();saveUsers();$('pfa').value=$('pfb').value='';toast('Contraseña cambiada');syncAccount();
 }
 async function syncContact(x){      // registra el correo del usuario en el servidor (una vez)
   x=x||me();if(!x||x.cs||!cfg.url||!x.email)return;
