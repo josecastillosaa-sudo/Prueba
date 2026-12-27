@@ -689,7 +689,7 @@ function ovModal(id,n){
   const dN=plan.any?'Revierte lo marcado a mano (el pago de interés o el abono de «Pagada») y la cuota vuelve a pendiente. No toca los abonos normales ni las demás cuotas':c.k==='ok'?'Está pagada con abonos: para cambiarla quita o edita su abono aquí abajo («Abonos de esta cuota»)':'Ya está pendiente';
   const dR=c.np?'Ya está marcada como no pagó':c.k==='ok'?'Ya está pagada':'No paga ni la cuota ni el interés: queda en rojo, su interés se suma a la próxima cuota y se agrega una cuota al final';
   const B=[['ok','✅ Pagada','#059669',dP],['late','💰 Pago de interés'+(c.mora?' + días ('+cop(intr)+')':''),'#d97706',dV],...(c.mora?[['late0','💰 Pago de interés sin días ('+cop(c.mora.I)+')','#b45309','Registra solo el interés del periodo, sin sumar los '+c.mora.days+' días de atraso; el valor de la cuota pasa a una cuota nueva al final']]:[]),['pend','🔵 Pendiente','#2563eb',dN],['np','🔴 No pagó (ni cuota ni interés)','#dc2626',dR]];
-  $('ovb').innerHTML=abCard(l,c)+B.map(([v,t,col,d])=>`<button style="width:100%;margin-top:6px;background:${col};text-align:left;line-height:1.25" onclick="setOv('${id}',${n},'${v}')">${t}<br><small style="font-weight:400;opacity:.95">${d}</small></button>`).join('');
+  $('ovb').innerHTML=abCard(l,c)+swapCard(l,c)+B.map(([v,t,col,d])=>`<button style="width:100%;margin-top:6px;background:${col};text-align:left;line-height:1.25" onclick="setOv('${id}',${n},'${v}')">${t}<br><small style="font-weight:400;opacity:.95">${d}</small></button>`).join('');
   const al=alloc(l),slot=n-1,DL=payDeltas(l);
   const rel=(l.payments||[]).filter(p=>{const r=al.map[p.id];return r&&(p.kind==='interes'?r.f===slot:(r.parts||{})[slot]>0.5)}).sort(byDate);
   $('ovb').innerHTML+=`<h4 style="margin:16px 0 6px">Abonos de esta cuota</h4>`+(rel.length?rel.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''}${DL[p.id]?` <span class="pill" style="background:#fee2e2;color:#b91c1c">residuo ${DL[p.id]>0?'+':'−'}${cop(Math.abs(DL[p.id]))}</span>`:''}
@@ -829,6 +829,23 @@ function editPay(lid,pid){            // corregir el monto, fecha o nota de un a
   const d=payDeltas(l)[p.id]||0;if(d)$('pinfo').textContent+=` · Monto exacto sugerido: ${cop(Number(p.amount)+d)} (quita el residuo de ${cop(Math.abs(d))})`;
   $('pa').value=fmtNum(Number(p.amount)+d);$('pd').value=p.date;$('pm').value=p.method==='Efectivo'?'Efectivo':'Transferencia';   // solo Efectivo o Transferencia; lo demás (Nequi, Manual…) queda en Transferencia
   $('pn').value=p.note||'';$('pa').readOnly=!!p.pin;if(p.pin)$('pinfo').textContent+=' · Abono fijado a cuotas: para cambiar el monto elimínalo y regístralo de nuevo';open_('mPay');
+}
+function baseAmts(l){   // valor base de cada cuota original (sin el interés por días extra de la cuota 1)
+  const n=l.installments,ex=Number(l.extra1)||0;
+  return(Array.isArray(l.cuotas)&&l.cuotas.length===n)?l.cuotas.map(Number):Array.from({length:n},(_,i)=>Math.max(0,i===n-1?l.totalAmount-ex-l.installmentAmount*(n-1):l.installmentAmount))}
+const swapOk=(c,l)=>!c.extra&&c.n<=l.installments&&c.k!=='ok'&&!c.int&&!c.part&&!c.np&&!c.mora;
+function swapCard(l,c){   // mover el valor de esta cuota a otra (p. ej. la cuota de saldo de $500.000 se paga en otra cuota)
+  if(!swapOk(c,l))return'';
+  const b=baseAmts(l),v=b[c.n-1],opts=sched(l).filter(x=>x.n!==c.n&&swapOk(x,l)&&Math.round(b[x.n-1])!==Math.round(v));
+  if(!opts.length)return'';
+  return`<div class="card" style="margin-top:10px;border:1px solid #c7d2fe"><b>🔀 Cambiar de lugar el valor de esta cuota</b>
+    <div class="sm" style="margin:4px 0 6px">La cuota ${c.n} es de ${cop(v)}. Elige con qué cuota intercambiar su valor (por ejemplo, para pagar los ${cop(v)} en otra cuota). Después en esa cuota podrás marcar si paga, paga interés o no paga.</div>
+    <div class="row"><select id="swt" style="flex:1">${opts.map(x=>`<option value="${x.n}">Cuota ${x.n} · ${x.date} · ${cop(b[x.n-1])}</option>`).join('')}</select><button style="background:#4f46e5" onclick="doSwap('${l.id}',${c.n})">Intercambiar</button></div></div>`}
+async function doSwap(id,n1){
+  const l=loans.find(x=>x.id===id),n2=+$('swt').value;if(!l||!n2)return;
+  const b=baseAmts(l),t=b[n1-1];b[n1-1]=b[n2-1];b[n2-1]=t;l.cuotas=b;
+  close_('mOv');keep();render();hist(id);toast('Listo: la cuota '+n1+' ahora es de '+cop(b[n1-1])+' y la cuota '+n2+' de '+cop(b[n2-1]));
+  await push({action:'saveLoan',loan:l});
 }
 function kindChange(){
   const l=loans.find(x=>x.id===$('pid').value),s=st(l),i=$('pk').value==='interes';
