@@ -676,7 +676,7 @@ function ovModal(id,n){
   const dV=c.int?'Ya tiene el interés pagado':c.k==='ok'&&!plan.any?'Ya está pagada con abonos':'Registra solo el interés de '+cop(intr)+'; el valor de la cuota pasa a una cuota nueva al final'+(plan.total>0?' (antes quita lo abonado a esta cuota)':'');
   const dN=plan.any?'Revierte lo marcado a mano (el pago de interés o el abono de «Pagada») y la cuota vuelve a pendiente. No toca los abonos normales ni las demás cuotas':c.k==='ok'?'Está pagada con abonos: para cambiarla quita o edita su abono aquí abajo («Abonos de esta cuota»)':'Ya está pendiente';
   const dR=c.np?'Ya está marcada como no pagó':c.k==='ok'?'Ya está pagada':'No paga ni la cuota ni el interés: queda en rojo, su interés se suma a la próxima cuota y se agrega una cuota al final';
-  const B=[['ok','✅ Pagada','#059669',dP],['late','💰 Pago de interés','#d97706',dV],['pend','🔵 Pendiente','#2563eb',dN],['np','🔴 No pagó (ni cuota ni interés)','#dc2626',dR]];
+  const B=[['ok','✅ Pagada','#059669',dP],['late','💰 Pago de interés'+(c.mora?' + días ('+cop(intr)+')':''),'#d97706',dV],...(c.mora?[['late0','💰 Pago de interés sin días ('+cop(c.mora.I)+')','#b45309','Registra solo el interés del periodo, sin sumar los '+c.mora.days+' días de atraso; el valor de la cuota pasa a una cuota nueva al final']]:[]),['pend','🔵 Pendiente','#2563eb',dN],['np','🔴 No pagó (ni cuota ni interés)','#dc2626',dR]];
   $('ovb').innerHTML=abCard(l,c)+B.map(([v,t,col,d])=>`<button style="width:100%;margin-top:6px;background:${col};text-align:left;line-height:1.25" onclick="setOv('${id}',${n},'${v}')">${t}<br><small style="font-weight:400;opacity:.95">${d}</small></button>`).join('');
   const al=alloc(l),slot=n-1,DL=payDeltas(l);
   const rel=(l.payments||[]).filter(p=>{const r=al.map[p.id];return r&&(p.kind==='interes'?r.f===slot:(r.parts||{})[slot]>0.5)}).sort(byDate);
@@ -739,7 +739,8 @@ function abSave(){
   keep();render();close_('mOv');hist(l.id);toast('Abono registrado');push('saveLoan',l);
 }
 function markCore(l,n,v){            // envoltura: las acciones trabajan con la cuota original (sin mora); el pago de interés incluye los días de mora
-  const cm=sched(l)[n-1],dd=cm&&cm.mora?cm.mora.dd:0;noMora++;
+  const cm=sched(l)[n-1],dd=cm&&cm.mora&&v!=='late0'?cm.mora.dd:0;noMora++;   // «late0»: interés del periodo sin los días de mora
+  
   try{return markCore0(l,n,v,dd)}finally{noMora--}
 }
 function markCore0(l,n,v,dd){            // aplica Pagada / Pago de interés / Pendiente a la cuota n; devuelve {msg,amt}
@@ -788,7 +789,7 @@ function calApply(v){
   const sim={};let amt=0,cnt=0,already=0;
   items.forEach(it=>{const L=sim[it.id]||(sim[it.id]=(l=>({...l,payments:(l.payments||[]).map(p=>({...p}))}))(loans.find(x=>x.id===it.id)));
     const r=markCore(L,it.n,v);if(r.amt>0||(v==='pend'&&/vuelve/.test(r.msg)))cnt++;else already++;amt+=r.amt});
-  const T={ok:'Marcar como pagadas',late:'Registrar pago de interés',pend:'Dejar pendientes',np:'Marcar como «No pagó»'}[v];
+  const T={ok:'Marcar como pagadas',late:'Registrar pago de interés',pend:'Dejar pendientes',late0:'Registrar interés sin días',np:'Marcar como «No pagó»'}[v];
   if(!cnt){toast('Nada que cambiar: '+(already?'ya estaban en ese estado':''));return}
   const body=v==='pend'?cnt+' cuota(s) vuelven a pendiente (solo lo marcado a mano).':cnt+' registro(s) por '+cop(amt)+(v==='ok'?'. Solo se paga cada cuota marcada; las anteriores sin pagar no se suman.':v==='np'?'. El interés de cada una se suma a su próxima cuota.':'. Cada uno suma una cuota al final.')+(already?' '+already+' ya estaban así y no cambian.':'');
   ask(T+'?',body,async()=>{
@@ -888,7 +889,7 @@ function cal(){
   const npend=new Set(it.filter(x=>x.c.k!=='ok').map(x=>nk(x.l.clientName))).size;
   const nsel=[...calSel].filter(k=>it.some(x=>x.l.id+'|'+x.c.n===k)).length,nsl=it.filter(x=>x.c.k!=='ok'&&!x.c.int&&!x.c.np).length;
   const bar=it.length?`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><label style="display:flex;gap:6px;align-items:center;margin:0;font-weight:600"><input type="checkbox" ${nsl&&nsel===nsl?'checked':''} onchange="calAll(this.checked)" style="width:22px;height:22px;margin:0"> Todos</label><span class="sm" style="margin-left:auto">${nsel} seleccionado${nsel===1?'':'s'}</span></div>`
-    +(nsel?`<div style="display:flex;gap:6px;margin-bottom:8px;position:sticky;top:0;z-index:5"><button style="flex:1;padding:9px 4px;background:#059669" onclick="calApply('ok')">✅ Pagada</button><button style="flex:1;padding:9px 4px;background:#d97706" onclick="calApply('late')">💰 Interés</button><button style="flex:1;padding:9px 4px;background:#2563eb" onclick="calApply('pend')">🔵 Pendiente</button><button style="flex:1;padding:9px 4px;background:#dc2626" onclick="calApply('np')">🔴 No pagó</button></div>`:''):'';
+    +(nsel?`<div style="display:flex;gap:6px;margin-bottom:8px;position:sticky;top:0;z-index:5"><button style="flex:1;padding:9px 4px;background:#059669" onclick="calApply('ok')">✅ Pagada</button><button style="flex:1;padding:9px 4px;background:#d97706" onclick="calApply('late')">💰 Interés</button>${it.some(x=>calSel.has(x.l.id+'|'+x.c.n)&&x.c.mora)?`<button style="flex:1;padding:9px 4px;background:#b45309" onclick="calApply('late0')">💰 Sin días</button>`:''}<button style="flex:1;padding:9px 4px;background:#2563eb" onclick="calApply('pend')">🔵 Pendiente</button><button style="flex:1;padding:9px 4px;background:#dc2626" onclick="calApply('np')">🔴 No pagó</button></div>`:''):'';
   $('cl').innerHTML=bar+(npend?`<button style="width:100%;margin-bottom:8px;background:#16a34a" onclick="calMsg()">💬 Enviar mensaje por WhatsApp a ${npend} cliente${npend===1?'':'s'}</button>`:'')+(it.length?it.map(({l,c})=>calItem(l,c)).join(''):'<p class="sm">No hay cuotas este día.</p>');
   const pre=`${y}-${p2(m+1)}-`,mp=Object.keys(map).filter(d=>d.startsWith(pre)).flatMap(d=>map[d]).filter(x=>x.c.k!=='ok');
   const tsum=mp.reduce((a,x)=>a+x.c.rest,0),lt=mp.filter(x=>x.c.k==='late'&&!x.c.np).reduce((a,x)=>a+x.c.rest,0);
