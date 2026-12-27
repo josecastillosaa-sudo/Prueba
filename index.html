@@ -132,6 +132,8 @@ body.locked>header,body.locked>main{visibility:hidden}
   <div><label>Periodo de las cuotas</label><select id="ff" onchange="autoFirst();calc()"><option value="q5-20">Quincena 05-20</option><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="semanal">Semanal</option><option value="mensual" selected>Mensual</option></select></div></div>
   <label>💵 Valor de la cuota (opcional · te calcula el interés)</label><input id="fq" type="text" inputmode="numeric" placeholder="Escribe la cuota y te digo el interés" oninput="fmtMoney(this);this.dataset.t=this.value?1:'';$('fv').dataset.t='';calc()">
   <label>💰 Valor del interés en pesos (opcional · te calcula el %)</label><input id="fv" type="text" inputmode="numeric" placeholder="Escribe el interés total en pesos" oninput="fmtMoney(this);if(!this.dataset.t)this.dataset.cb=$('fcalc').dataset.c||'';this.dataset.t=this.value?1:'';$('fq').value='';$('fq').dataset.t='';calc()">
+  <label>🧮 Cuota fija (opcional · la última cuota paga lo que falte)</label><input id="fcf" type="text" inputmode="numeric" placeholder="Ej. 1.000.000: todas iguales y la última con el resto" oninput="fmtMoney(this);calc()">
+  <div id="fcpw" style="display:none"><label>¿En qué cuota va la diferente (la que queda con lo que falta)?</label><select id="fcp" onchange="calc()"></select></div>
   <label>Mi ganancia (% del interés)</label><input id="fg" type="number" min="0" max="100" step="1" value="100" oninput="calc()">
   <label>Meses del préstamo (para el interés)</label><input id="fm" type="number" min="0.5" step="0.5" oninput="this.dataset.t=1;calc()">
   <label>Fecha de inicio del préstamo</label><input id="fd" type="date" onchange="autoFirst();calc()">
@@ -389,7 +391,7 @@ function dueDate(l,i,shift){
 }
 let noMora=0;   // >0: ignora el interés por días de mora (lo usan las acciones de marcar cuotas)
 function alloc(l){
-  const n=l.installments,ex=Number(l.extra1)||0,amt=Array.from({length:n},(_,i)=>Math.max(0,i===n-1?l.totalAmount-ex-l.installmentAmount*(n-1):l.installmentAmount));
+  const n=l.installments,ex=Number(l.extra1)||0,amt=(Array.isArray(l.cuotas)&&l.cuotas.length===n)?l.cuotas.map(x=>Math.max(0,Number(x)||0)):Array.from({length:n},(_,i)=>Math.max(0,i===n-1?l.totalAmount-ex-l.installmentAmount*(n-1):l.installmentAmount));   // l.cuotas: valores a mano por cuota (la cuota diferente puede ir en cualquier posición)
   if(ex)amt[0]+=ex;   // interés por días extra: se cobra en la cuota 1
   const org=amt.slice(),cov=new Array(n).fill(0),ipay=new Array(n).fill(0),int=new Array(n).fill(false),split=new Array(n).fill(0),sto={},map={};
   // «No pagó» (ni cuota ni interés): el interés del periodo se suma a la próxima cuota (o a una cuota nueva si era la última)
@@ -533,6 +535,11 @@ function xtraCalc(tB,p,n,f){          // interés por días extra de la cuota 1:
   $('fxi').innerHTML=fd?`Del ${sd} a la primera cuota (${fd}) hay <b>${gap}</b> días; el periodo normal es de ${pd}. ${sug>0?`Sobran <b>${sug}</b> día${sug===1?'':'s'}.`:'No sobran días.'}`:'';
   return{on,days,a:on?Math.max(0,num($('fxv').value)):0};
 }
+function cuotaPos(n){const sel=$('fcp'),want=sel.value||'u',h='<option value="u">La última</option>'+Array.from({length:Math.max(0,n-1)},(_,i)=>`<option value="${i+1}">Cuota ${i+1}</option>`).join('');
+  if(sel.dataset.n!==String(n)){sel.innerHTML=h;sel.dataset.n=n;sel.value=[...sel.options].some(o=>o.value===want)?want:'u'}
+  return sel.value==='u'?n:+sel.value}   // posición (1..n) de la cuota diferente
+function cuotasArr(t,n){const x=cuotaFija(t,n);if(!x)return null;const k=cuotaPos(n);if(k===n)return null;return Array.from({length:n},(_,i)=>i+1===k?t-x*(n-1):x)}
+function cuotaFija(t,n){const x=num($('fcf').value);return(x>0&&n>1&&t-x*(n-1)>0)?x:0}   // cuota fija válida: la última absorbe la diferencia
 function calc(){
   const p=num($('fa').value),r=+$('fi').value||0,n=Math.max(1,+$('fc').value||1),f=$('ff').value,cu=f==='personalizada';
   $('fone').style.display=cu?'none':'';
@@ -548,22 +555,22 @@ function calc(){
     if(t<p)warn='<br><span style="color:#dc2626">⚠️ Con esa cuota no alcanzas a recuperar el capital.</span>'}
   else if($('fv').dataset.t&&num($('fv').value)>0&&p>0&&mo>0){const v=num($('fv').value);t=Math.round(p+v);rr=v/p/mo*100;$('fi').dataset.x=rr;$('fi').value=+rr.toFixed(2)}
   else{$('fi').dataset.x='';t=Math.round(p+p*r/100*mo)}
-  const cb=+$('fv').dataset.cb,cq=($('fv').dataset.t&&cb>0&&t-cb*(n-1)>0)?cb:Math.ceil(t/n),lastc=t-cq*(n-1);   // con interés en pesos la cuota se mantiene y la última absorbe la diferencia
+  const cb=+$('fv').dataset.cb,cq0=($('fv').dataset.t&&cb>0&&t-cb*(n-1)>0)?cb:Math.ceil(t/n),fx=cuotaFija(t,n),cq=fx||cq0,lastc=t-cq*(n-1),kp=cuotaPos(n);$('fcpw').style.display=num($('fcf').value)>0&&n>1?'':'none';if(num($('fcf').value)>0&&!fx&&n>1)warn+='<br><span style="color:#dc2626">⚠️ Con esa cuota fija la última quedaría en cero o negativa: usa una cuota menor o menos cuotas.</span>';   // con interés en pesos la cuota se mantiene y la última absorbe la diferencia
   const X=xtraCalc(t,p,n,f),tt=t+X.a;   // tt: total con el interés por días extra
   $('fcalc').dataset.c=cq;
   if(!$('fv').dataset.t)$('fv').value=p>0?fmtNum(Math.max(0,t-p)):'';
-  $('fcalc').innerHTML=`${$('fi').dataset.x?($('fv').dataset.t?`Con interés de <b>${cop(num($('fv').value))}</b> el porcentaje es <b>${(+rr.toFixed(2))}% mensual</b>`:`Con cuota de <b>${cop(q)}</b> el interés es <b>${(+rr.toFixed(2))}% mensual</b>`)+'<br>':''}Interés mensual: <b>${cop(p*rr/100)}</b> × ${mo} mes${mo===1?'':'es'} = ${cop(t-p)}${X.a?`<br>➕ Interés por ${X.days} día${X.days===1?'':'s'} extra: <b>${cop(X.a)}</b> (cuota 1: ${cop(cq+X.a)})`:''}<br>Total a pagar: <b>${cop(tt)}</b><br>Mi ganancia: <b>${cop((tt-p)*(+$('fg').value||0)/100)}</b> (${+$('fg').value||0}% del interés)<br>${n} cuota${n>1?'s':''} ${PL[f]} de <b>${cop(cq)}</b>${n>1&&Math.abs(lastc-cq)>0.5?` (la última queda en <b>${cop(lastc)}</b>)`:''}${warn}`;
+  $('fcalc').innerHTML=`${$('fi').dataset.x?($('fv').dataset.t?`Con interés de <b>${cop(num($('fv').value))}</b> el porcentaje es <b>${(+rr.toFixed(2))}% mensual</b>`:`Con cuota de <b>${cop(q)}</b> el interés es <b>${(+rr.toFixed(2))}% mensual</b>`)+'<br>':''}Interés mensual: <b>${cop(p*rr/100)}</b> × ${mo} mes${mo===1?'':'es'} = ${cop(t-p)}${X.a?`<br>➕ Interés por ${X.days} día${X.days===1?'':'s'} extra: <b>${cop(X.a)}</b> (cuota 1: ${cop(cq+X.a)})`:''}<br>Total a pagar: <b>${cop(tt)}</b><br>Mi ganancia: <b>${cop((tt-p)*(+$('fg').value||0)/100)}</b> (${+$('fg').value||0}% del interés)<br>${n} cuota${n>1?'s':''} ${PL[f]} de <b>${cop(cq)}</b>${n>1&&Math.abs(lastc-cq)>0.5?` (${fx&&kp<n?'la cuota '+kp:'la última'} queda en <b>${cop(lastc)}</b>)`:''}${warn}`;
 }
 function newLoan(){
   $('lt').textContent='Nuevo préstamo';
   $('dlc').style.display='none';
-  ['lid','fn','fp','fa','fo'].forEach(i=>$(i).value='');$('fcn').textContent='';
+  ['lid','fn','fp','fa','fo','fcf'].forEach(i=>$(i).value='');$('fcp').dataset.n='';$('fcn').textContent='';
   $('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=20;$('fc').value=1;$('ff').value='mensual';$('fd').value=today();$('ffd').dataset.t='';$('fm').dataset.t='';$('fg').value=LS('cg_pp')||100;$('fxc').checked=false;$('fxd').dataset.t='';$('fxv').dataset.t='';$('fxd').value='';$('fxv').value='';autoFirst();calc();open_('mLoan');
 }
 function editLoan(id){
   const l=loans.find(x=>x.id===id);close_('mHist');$('lt').textContent='Editar préstamo';
   $('lid').value=l.id;$('fn').value=l.clientName;$('fp').value=l.clientPhone;$('fa').value=fmtNum(l.principal);
-  $('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=l.interestRate;$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(FL(l.frequency),l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';pickCli();
+  $('fcf').value='';$('fcp').dataset.n='';$('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=l.interestRate;$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(FL(l.frequency),l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';pickCli();
   $('ffd').value=l.firstDue||addP(l.startDate,l.frequency==='personalizada'?'mensual':l.frequency,1);$('ffd').dataset.t=1;
   const tb=l.totalAmount-(Number(l.extra1)||0);   // total sin el interés por días extra
   $('fxc').checked=(Number(l.extra1)||0)>0;$('fxd').dataset.t=l.extra1?1:'';$('fxv').dataset.t=l.extra1?1:'';$('fxd').value=l.extra1?(l.extraDays||0):'';$('fxv').value=l.extra1?fmtNum(l.extra1):'';
@@ -573,6 +580,10 @@ function editLoan(id){
   if(mo>0){$('fm').value=mo;if(Math.abs(mo-autoMonths(l.installments,l.frequency))>0.01)$('fm').dataset.t=1;
     if(!$('fq').dataset.t&&Math.round(l.principal+l.principal*l.interestRate/100*mo)!==tb){$('fv').value=fmtNum(tb-l.principal);$('fv').dataset.t=1;$('fv').dataset.cb=l.installmentAmount}   // conserva el total y la cuota exactos
     calc()}
+  if(Array.isArray(l.cuotas)&&l.cuotas.length===l.installments&&l.installments>1){   // cuotas a mano: se recupera la cuota fija y la posición de la diferente
+    const cnt={};l.cuotas.forEach(v=>cnt[v]=(cnt[v]||0)+1);const fxv=+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0],pos=l.cuotas.findIndex(v=>v!==fxv);
+    $('fq').value='';$('fq').dataset.t='';$('fcf').value=fmtNum(fxv);calc();if(pos>=0){$('fcp').value=String(pos+1);calc()}}
+  else if(l.installments>1&&!$('fq').dataset.t&&!$('fv').dataset.cb&&l.installmentAmount!==Math.ceil(tb/l.installments)){$('fcf').value=fmtNum(l.installmentAmount);calc()}   // cuota fija con la última distinta
   open_('mLoan');
 }
 async function saveLoan(){
@@ -587,7 +598,7 @@ async function saveLoan(){
   const old=loans.find(x=>x.id===$('lid').value), t=($('fq').dataset.t&&num($('fq').value)>0)?Math.round(num($('fq').value)*n):($('fv').dataset.t&&num($('fv').value)>0)?Math.round(p+num($('fv').value)):Math.round(p+p*r/100*mo);
   const X=xtraCalc(t,p,n,f);   // interés por días extra (se suma a la cuota 1)
   const loan={id:old?old.id:uid(),clientName:name,clientPhone:$('fp').value.trim(),principal:p,interestRate:+(+r).toFixed(4),totalAmount:t+X.a,extra1:X.a,extraDays:X.a?X.days:0,
-    installments:n,installmentAmount:(($('fv').dataset.t&&+$('fv').dataset.cb>0&&t-$('fv').dataset.cb*(n-1)>0)?+$('fv').dataset.cb:Math.ceil(t/n)),frequency:f,firstDue,dueDates,profitPct:g,owner:UP,startDate:$('fd').value||today(),
+    installments:n,...(cuotasArr(t,n)?{cuotas:cuotasArr(t,n)}:{cuotas:[]}),installmentAmount:(cuotaFija(t,n)||(($('fv').dataset.t&&+$('fv').dataset.cb>0&&t-$('fv').dataset.cb*(n-1)>0)?+$('fv').dataset.cb:Math.ceil(t/n))),frequency:f,firstDue,dueDates,profitPct:g,owner:UP,startDate:$('fd').value||today(),
     notes:$('fo').value.trim(),payments:old?old.payments:[],ov:old?old.ov||{}:{},createdAt:old?old.createdAt:new Date().toISOString()};
   old?Object.assign(old,loan):loans.push(loan);ensureClients();
   keep();render();close_('mLoan');toast('Préstamo guardado');await push({action:'saveLoan',loan});
