@@ -133,7 +133,8 @@ body.locked>header,body.locked>main{visibility:hidden}
   <label>💵 Valor de la cuota (opcional · te calcula el interés)</label><input id="fq" type="text" inputmode="numeric" placeholder="Escribe la cuota y te digo el interés" oninput="fmtMoney(this);this.dataset.t=this.value?1:'';$('fv').dataset.t='';calc()">
   <label>💰 Valor del interés en pesos (opcional · te calcula el %)</label><input id="fv" type="text" inputmode="numeric" placeholder="Escribe el interés total en pesos" oninput="fmtMoney(this);if(!this.dataset.t)this.dataset.cb=$('fcalc').dataset.c||'';this.dataset.t=this.value?1:'';$('fq').value='';$('fq').dataset.t='';calc()">
   <label>🧮 Cuota fija (opcional · la última cuota paga lo que falte)</label><input id="fcf" type="text" inputmode="numeric" placeholder="Ej. 1.000.000: todas iguales y la última con el resto" oninput="fmtMoney(this);calc()">
-  <div id="fcpw" style="display:none"><label>¿En qué cuota va la diferente (la que queda con lo que falta)?</label><select id="fcp" onchange="calc()"></select></div>
+  <div id="fcpw" style="display:none"><label>¿En qué cuota va la diferente (la que queda con lo que falta)?</label><select id="fcp" onchange="calc()"></select>
+    <label>💵 Valor de esa cuota diferente (opcional · si lo escribes, el total se ajusta y recalcula el interés)</label><input id="fcd2" type="text" inputmode="numeric" placeholder="Ej. 500.000" oninput="fmtMoney(this);calc()"></div>
   <label>Mi ganancia (% del interés)</label><input id="fg" type="number" min="0" max="100" step="1" value="100" oninput="calc()">
   <label>Meses del préstamo (para el interés)</label><input id="fm" type="number" min="0.5" step="0.5" oninput="this.dataset.t=1;calc()">
   <label>Fecha de inicio del préstamo</label><input id="fd" type="date" onchange="autoFirst();calc()">
@@ -349,7 +350,9 @@ async function load(){
     for(const id of dels())await api({action:'deleteLoan',id});localStorage.removeItem(kk('cg_dels'));
     if(LS('cg_dirty')){for(const l of loans) await api({action:'saveLoan',loan:l}); await api({action:'setSetting',key:SK('wd'),value:wd}); await api({action:'setSetting',key:SK('clients'),value:clients}); await api({action:'setSetting',key:SK('cap0'),value:cap0}); await api({action:'setSetting',key:SK('caps'),value:caps}); localStorage.removeItem(kk('cg_dirty'))}
     const j=await api();
+    const cq0={};loans.forEach(x=>{if(Array.isArray(x.cuotas)&&x.cuotas.length)cq0[x.id]=x.cuotas});   // si el script no guarda «cuotas» (Code.gs viejo), no se pierden
     loans=j.loans;
+    for(const l of loans){if(!(Array.isArray(l.cuotas)&&l.cuotas.length)&&cq0[l.id]&&cq0[l.id].length===l.installments){l.cuotas=cq0[l.id];await api({action:'saveLoan',loan:l})}}
     for(const l of loans.filter(x=>!x.owner)){l.owner=UP;await api({action:'saveLoan',loan:l})}   // adopta préstamos antiguos sin dueño
     keep();
     const sv=k=>j.settings[SK(k)]!==undefined?j.settings[SK(k)]:(isLegacy()?j.settings[k]:undefined);
@@ -539,6 +542,7 @@ function cuotaPos(n){const sel=$('fcp'),want=sel.value||'u',h='<option value="u"
   if(sel.dataset.n!==String(n)){sel.innerHTML=h;sel.dataset.n=n;sel.value=[...sel.options].some(o=>o.value===want)?want:'u'}
   return sel.value==='u'?n:+sel.value}   // posición (1..n) de la cuota diferente
 function cuotasArr(t,n){const x=cuotaFija(t,n);if(!x)return null;const k=cuotaPos(n);if(k===n)return null;return Array.from({length:n},(_,i)=>i+1===k?t-x*(n-1):x)}
+function totFijo(n){const x=num($('fcf').value),d=num($('fcd2').value);return(x>0&&d>0&&n>1)?Math.round(x*(n-1)+d):0}   // total = cuota fija × (n−1) + la cuota diferente escrita a mano
 function cuotaFija(t,n){const x=num($('fcf').value);return(x>0&&n>1&&t-x*(n-1)>0)?x:0}   // cuota fija válida: la última absorbe la diferencia
 function calc(){
   const p=num($('fa').value),r=+$('fi').value||0,n=Math.max(1,+$('fc').value||1),f=$('ff').value,cu=f==='personalizada';
@@ -551,7 +555,9 @@ function calc(){
   }
   if(!$('fm').dataset.t)$('fm').value=autoMonths(n,f);
   const mo=+$('fm').value||0,q=num($('fq').value);let t,rr=r,warn='';
-  if($('fq').dataset.t&&q>0&&p>0&&mo>0){t=Math.round(q*n);rr=(t-p)/p/mo*100;$('fi').dataset.x=rr;$('fi').value=+rr.toFixed(2);
+  const tfx=totFijo(n);
+  if(tfx>0&&p>0&&mo>0){t=tfx;rr=(t-p)/p/mo*100;$('fi').dataset.x=rr;$('fi').value=+rr.toFixed(2);if(t<p)warn='<br><span style="color:#dc2626">⚠️ Con esas cuotas no alcanzas a recuperar el capital.</span>'}
+  else if($('fq').dataset.t&&q>0&&p>0&&mo>0){t=Math.round(q*n);rr=(t-p)/p/mo*100;$('fi').dataset.x=rr;$('fi').value=+rr.toFixed(2);
     if(t<p)warn='<br><span style="color:#dc2626">⚠️ Con esa cuota no alcanzas a recuperar el capital.</span>'}
   else if($('fv').dataset.t&&num($('fv').value)>0&&p>0&&mo>0){const v=num($('fv').value);t=Math.round(p+v);rr=v/p/mo*100;$('fi').dataset.x=rr;$('fi').value=+rr.toFixed(2)}
   else{$('fi').dataset.x='';t=Math.round(p+p*r/100*mo)}
@@ -564,13 +570,13 @@ function calc(){
 function newLoan(){
   $('lt').textContent='Nuevo préstamo';
   $('dlc').style.display='none';
-  ['lid','fn','fp','fa','fo','fcf'].forEach(i=>$(i).value='');$('fcp').dataset.n='';$('fcn').textContent='';
+  ['lid','fn','fp','fa','fo','fcf','fcd2'].forEach(i=>$(i).value='');$('fcp').dataset.n='';$('fcn').textContent='';
   $('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=20;$('fc').value=1;$('ff').value='mensual';$('fd').value=today();$('ffd').dataset.t='';$('fm').dataset.t='';$('fg').value=LS('cg_pp')||100;$('fxc').checked=false;$('fxd').dataset.t='';$('fxv').dataset.t='';$('fxd').value='';$('fxv').value='';autoFirst();calc();open_('mLoan');
 }
 function editLoan(id){
   const l=loans.find(x=>x.id===id);close_('mHist');$('lt').textContent='Editar préstamo';
   $('lid').value=l.id;$('fn').value=l.clientName;$('fp').value=l.clientPhone;$('fa').value=fmtNum(l.principal);
-  $('fcf').value='';$('fcp').dataset.n='';$('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=l.interestRate;$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(FL(l.frequency),l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';pickCli();
+  $('fcf').value='';$('fcd2').value='';$('fcp').dataset.n='';$('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=l.interestRate;$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(FL(l.frequency),l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';pickCli();
   $('ffd').value=l.firstDue||addP(l.startDate,l.frequency==='personalizada'?'mensual':l.frequency,1);$('ffd').dataset.t=1;
   const tb=l.totalAmount-(Number(l.extra1)||0);   // total sin el interés por días extra
   $('fxc').checked=(Number(l.extra1)||0)>0;$('fxd').dataset.t=l.extra1?1:'';$('fxv').dataset.t=l.extra1?1:'';$('fxd').value=l.extra1?(l.extraDays||0):'';$('fxv').value=l.extra1?fmtNum(l.extra1):'';
@@ -595,7 +601,7 @@ async function saveLoan(){
   else firstDue=$('ffd').value||addP($('fd').value||today(),f,1);
   const mo=+$('fm').value;if(!(mo>0)){toast('Indica los meses del préstamo');return}
   const g=+$('fg').value;if(!(g>=0&&g<=100)){toast('El % de ganancia debe estar entre 0 y 100');return}SV('cg_pp',g);SV('cg_ir',r);
-  const old=loans.find(x=>x.id===$('lid').value), t=($('fq').dataset.t&&num($('fq').value)>0)?Math.round(num($('fq').value)*n):($('fv').dataset.t&&num($('fv').value)>0)?Math.round(p+num($('fv').value)):Math.round(p+p*r/100*mo);
+  const old=loans.find(x=>x.id===$('lid').value), t=totFijo(n)||(($('fq').dataset.t&&num($('fq').value)>0)?Math.round(num($('fq').value)*n):($('fv').dataset.t&&num($('fv').value)>0)?Math.round(p+num($('fv').value)):Math.round(p+p*r/100*mo));
   const X=xtraCalc(t,p,n,f);   // interés por días extra (se suma a la cuota 1)
   const loan={id:old?old.id:uid(),clientName:name,clientPhone:$('fp').value.trim(),principal:p,interestRate:+(+r).toFixed(4),totalAmount:t+X.a,extra1:X.a,extraDays:X.a?X.days:0,
     installments:n,...(cuotasArr(t,n)?{cuotas:cuotasArr(t,n)}:{cuotas:[]}),installmentAmount:(cuotaFija(t,n)||(($('fv').dataset.t&&+$('fv').dataset.cb>0&&t-$('fv').dataset.cb*(n-1)>0)?+$('fv').dataset.cb:Math.ceil(t/n))),frequency:f,firstDue,dueDates,profitPct:g,owner:UP,startDate:$('fd').value||today(),
