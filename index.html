@@ -132,6 +132,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <div><label>Periodo de las cuotas</label><select id="ff" onchange="autoFirst();calc()"><option value="q5-20">Quincena 05-20</option><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="semanal">Semanal</option><option value="mensual" selected>Mensual</option></select></div></div>
   <label>💵 Valor de la cuota (opcional · te calcula el interés)</label><input id="fq" type="text" inputmode="numeric" placeholder="Escribe la cuota y te digo el interés" oninput="fmtMoney(this);this.dataset.t=this.value?1:'';$('fv').dataset.t='';calc()">
   <label>💰 Valor del interés en pesos (opcional · te calcula el %)</label><input id="fv" type="text" inputmode="numeric" placeholder="Escribe el interés total en pesos" oninput="fmtMoney(this);if(!this.dataset.t)this.dataset.cb=$('fcalc').dataset.c||'';this.dataset.t=this.value?1:'';$('fq').value='';$('fq').dataset.t='';calc()">
+  <label>⏰ Interés si no paga una cuota (opcional · % del valor de cada cuota)</label><input id="flr" type="number" min="0" step="0.1" placeholder="Ej. 20: cuota de 1.000.000 → interés 200.000">
   <label>🧮 Cuota fija (opcional · la última cuota paga lo que falte)</label><input id="fcf" type="text" inputmode="numeric" placeholder="Ej. 1.000.000: todas iguales y la última con el resto" oninput="fmtMoney(this);calc()">
   <div id="fcpw" style="display:none"><label>¿En qué cuota va la diferente (la que queda con lo que falta)?</label><select id="fcp" onchange="calc()"></select>
     <label>💵 Valor de esa cuota diferente (opcional · si lo escribes, el total se ajusta y recalcula el interés)</label><input id="fcd2" type="text" inputmode="numeric" placeholder="Ej. 500.000" oninput="fmtMoney(this);calc()"></div>
@@ -299,7 +300,9 @@ const SCOPED=/^cg_(loans|dirty|dels|wd|clients|pp|ir|url|token)$/,kk=k=>SCOPED.t
 const LS=k=>localStorage.getItem(kk(k)), SV=(k,v)=>localStorage.setItem(kk(k),v);
 const cop=n=>(Math.round(n)<0?'-$':'$')+Math.abs(Math.round(n)).toLocaleString('es-CO');
 const today=()=>new Date().toLocaleDateString('sv');
-const intPer=l=>{const x=l.principal*l.interestRate/100*(isQ(l.frequency)?.5:l.frequency==='semanal'?.25:1),r=Math.round(x/1000)*1000;return r>0?r:Math.round(x)};   // interés del periodo, redondeado al millar (128.333 → 128.000)
+const intPer=(l,i,b)=>{   // interés del periodo; con «lateRate» (% de la cuota) cada cuota tiene su propio interés según su valor
+  if(Number(l.lateRate)>0&&i!=null){const n=l.installments,ex=Number(l.extra1)||0,v=(b&&b[i]!=null)?b[i]:(Array.isArray(l.cuotas)&&l.cuotas[i]!=null)?Number(l.cuotas[i]):(i>=n?Number(l.installmentAmount):i===n-1?l.totalAmount-ex-l.installmentAmount*(n-1):Number(l.installmentAmount));return Math.round(Math.max(0,v)*Number(l.lateRate)/100/100)*100}
+  const x=l.principal*l.interestRate/100*(isQ(l.frequency)?.5:l.frequency==='semanal'?.25:1),r=Math.round(x/1000)*1000;return r>0?r:Math.round(x)};   // interés del periodo, redondeado al millar (128.333 → 128.000)
 const rt=l=>+(+l.interestRate).toFixed(2);   // el interés se muestra con máximo 2 decimales
 const pp=l=>l.profitPct===''||l.profitPct==null?100:+l.profitPct;
 const num=v=>+String(v||'').replace(/\D/g,'')||0;
@@ -395,12 +398,13 @@ function dueDate(l,i,shift){
 let noMora=0;   // >0: ignora el interés por días de mora (lo usan las acciones de marcar cuotas)
 function alloc(l){
   const n=l.installments,ex=Number(l.extra1)||0,amt=(Array.isArray(l.cuotas)&&l.cuotas.length===n)?l.cuotas.map(x=>Math.max(0,Number(x)||0)):Array.from({length:n},(_,i)=>Math.max(0,i===n-1?l.totalAmount-ex-l.installmentAmount*(n-1):l.installmentAmount));   // l.cuotas: valores a mano por cuota (la cuota diferente puede ir en cualquier posición)
+  const b0=amt.slice();   // valor base de cada cuota (para el interés por cuota)
   if(ex)amt[0]+=ex;   // interés por días extra: se cobra en la cuota 1
   const org=amt.slice(),cov=new Array(n).fill(0),ipay=new Array(n).fill(0),int=new Array(n).fill(false),split=new Array(n).fill(0),sto={},map={};
   // «No pagó» (ni cuota ni interés): el interés del periodo se suma a la próxima cuota (o a una cuota nueva si era la última)
   // Si varias seguidas no pagan, los intereses se van sumando: la siguiente cuota recibe un interés por cada cuota seguida sin pagar.
   // Ej. interés 45: la 1ª pasa 45 a la 2ª (180); la 2ª pasa 2×45 = 90 a la 3ª (135 + 90 = 225)
-  const npTo={},npAdd={},npL=[],I=intPer(l),late=[];let pq=-9,run=0,pAdd=0;
+  const npTo={},npAdd={},npL=[],late=[];let pq=-9,run=0,pAdd=0;
   const pend={};    // interés de un «No pagó» que cae en una cuota que aún no existe: se suma cuando la cuota nace (así un pago de solo interés la incluye)
   const mkc=v=>{amt.push(v);org.push(v);cov.push(0);ipay.push(0);int.push(false);split.push(0);const j=amt.length-1;if(pend[j]){amt[j]+=pend[j];org[j]+=pend[j];delete pend[j]}};
   const npApply=q=>{const add=npAdd[q],bs=Number(l.installmentAmount)||0;mkc(bs);   // cada «No pagó» agrega una cuota más al final
@@ -408,7 +412,7 @@ function alloc(l){
     npDone[q]=1;npTo[q]=q+2};
   const npDone={};
   Object.keys(l.ov||{}).filter(k=>l.ov[k]==='np').map(Number).sort((a,b)=>a-b).forEach(n=>{const q=n-1;if(q<0)return;
-    const chain=q===pq+1;run=chain?run+1:1;const add=run*I;pq=q;pAdd=add;npAdd[q]=add;
+    const chain=q===pq+1;run=chain?run+1:1;const add=run*intPer(l,q,b0);pq=q;pAdd=add;npAdd[q]=add;
     if(q<amt.length){npL.push(q);npApply(q)}else{late.push(q);pend[q+1]=(pend[q+1]||0)+add}});   // cuotas que nacen de abonos/intereses (extras)
   (l.payments||[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(p=>{
     const open=i=>amt[i]-cov[i]>0.5;
@@ -441,10 +445,11 @@ function alloc(l){
   // y el valor de la cuota pasa íntegro a una cuota nueva al final.
   const mora={};
   if(!noMora&&l.frequency!=='diaria'){
-    const pd=l.frequency==='semanal'?7:(l.frequency==='mensual'||l.frequency==='personalizada')?30:15,I0=intPer(l),n0=amt.length,td=new Date(today()+'T00:00:00');
+    const pd=l.frequency==='semanal'?7:(l.frequency==='mensual'||l.frequency==='personalizada')?30:15,n0=amt.length,td=new Date(today()+'T00:00:00');
     for(let f=0;f<n0;f++){
       const dt=dueDate(l,f+1);if(dt>=today())continue;
       if(amt[f]-cov[f]<=0.5||cov[f]>0.5||np[f]||int[f])continue;
+      const I0=intPer(l,f,b0);if(I0<=0)continue;
       const days=Math.round((td-new Date(dt+'T00:00:00'))/864e5),dd=Math.round(I0*days/pd/100)*100,val=I0+dd,moved=amt[f];
       mora[f]={days,dd,I:I0,val};amt[f]=val;org[f]=val;mkc(moved);
     }
@@ -468,7 +473,7 @@ function sched(l){
   return amt.map((a,i)=>{
     const need=Math.max(0,a-cov[i]),date=dueDate(l,i+1),ok=need<=0.5,o=(l.payments||[]).some(p=>p.man===i+1);
     const k=ok?'ok':(np[i]||date<today()?'late':'pend');
-    return{n:i+1,date,amt:org[i],rest:need,k,part:ok?0:cov[i],def:false,orig:date,ip:ipay[i],int:int[i],split:split[i],splitTo:sto[i]||0,np:!!np[i],npTo:npTo[i]||0,npAdd:npAdd[i]||0,extra:i>=l.installments,man:o,mora:mora[i]||null};
+    return{n:i+1,date,amt:org[i],rest:need,k,part:ok?0:cov[i],def:false,orig:date,ip:ipay[i],int:int[i],split:split[i],splitTo:sto[i]||0,np:!!np[i],npTo:npTo[i]||0,npAdd:npAdd[i]||0,extra:i>=l.installments,man:o,mora:mora[i]||null,ival:Number(l.lateRate)>0?intPer(l,i):0};
   });
 }
 const CB={ok:['paid','Pagada'],late:['overdue','Vencida'],pend:['pendb','Pendiente']};
@@ -570,13 +575,13 @@ function calc(){
 function newLoan(){
   $('lt').textContent='Nuevo préstamo';
   $('dlc').style.display='none';
-  ['lid','fn','fp','fa','fo','fcf','fcd2'].forEach(i=>$(i).value='');$('fcp').dataset.n='';$('fcn').textContent='';
+  ['lid','fn','fp','fa','fo','fcf','fcd2','flr'].forEach(i=>$(i).value='');$('fcp').dataset.n='';$('fcn').textContent='';
   $('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=20;$('fc').value=1;$('ff').value='mensual';$('fd').value=today();$('ffd').dataset.t='';$('fm').dataset.t='';$('fg').value=LS('cg_pp')||100;$('fxc').checked=false;$('fxd').dataset.t='';$('fxv').dataset.t='';$('fxd').value='';$('fxv').value='';autoFirst();calc();open_('mLoan');
 }
 function editLoan(id){
   const l=loans.find(x=>x.id===id);close_('mHist');$('lt').textContent='Editar préstamo';
   $('lid').value=l.id;$('fn').value=l.clientName;$('fp').value=l.clientPhone;$('fa').value=fmtNum(l.principal);
-  $('fcf').value='';$('fcd2').value='';$('fcp').dataset.n='';$('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=l.interestRate;$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(FL(l.frequency),l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';pickCli();
+  $('fcf').value='';$('fcd2').value='';$('flr').value=l.lateRate||'';$('fcp').dataset.n='';$('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=l.interestRate;$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(FL(l.frequency),l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';pickCli();
   $('ffd').value=l.firstDue||addP(l.startDate,l.frequency==='personalizada'?'mensual':l.frequency,1);$('ffd').dataset.t=1;
   const tb=l.totalAmount-(Number(l.extra1)||0);   // total sin el interés por días extra
   $('fxc').checked=(Number(l.extra1)||0)>0;$('fxd').dataset.t=l.extra1?1:'';$('fxv').dataset.t=l.extra1?1:'';$('fxd').value=l.extra1?(l.extraDays||0):'';$('fxv').value=l.extra1?fmtNum(l.extra1):'';
@@ -605,7 +610,7 @@ async function saveLoan(){
   const X=xtraCalc(t,p,n,f);   // interés por días extra (se suma a la cuota 1)
   const loan={id:old?old.id:uid(),clientName:name,clientPhone:$('fp').value.trim(),principal:p,interestRate:+(+r).toFixed(4),totalAmount:t+X.a,extra1:X.a,extraDays:X.a?X.days:0,
     installments:n,...(cuotasArr(t,n)?{cuotas:cuotasArr(t,n)}:{cuotas:[]}),installmentAmount:(cuotaFija(t,n)||(($('fv').dataset.t&&+$('fv').dataset.cb>0&&t-$('fv').dataset.cb*(n-1)>0)?+$('fv').dataset.cb:Math.ceil(t/n))),frequency:f,firstDue,dueDates,profitPct:g,owner:UP,startDate:$('fd').value||today(),
-    notes:$('fo').value.trim(),payments:old?old.payments:[],ov:old?old.ov||{}:{},createdAt:old?old.createdAt:new Date().toISOString()};
+    lateRate:+$('flr').value||0,notes:$('fo').value.trim(),payments:old?old.payments:[],ov:old?old.ov||{}:{},createdAt:old?old.createdAt:new Date().toISOString()};
   old?Object.assign(old,loan):loans.push(loan);ensureClients();
   keep();render();close_('mLoan');toast('Préstamo guardado');await push({action:'saveLoan',loan});
 }
@@ -672,7 +677,7 @@ function manPays(l,n){                 // abonos necesarios para dejar pagadas l
 }
 function ovModal(id,n){
   const l=loans.find(x=>x.id===id),c=sched(l)[n-1];
-  const intr=intPer(l)+(((sched(l)[n-1]||{}).mora||{}).dd||0);
+  const intr=intPer(l,n-1)+(((sched(l)[n-1]||{}).mora||{}).dd||0);
   const plan=unPlan(l,n),base={...l,payments:applyPlan(l,plan)};
   const bc=(noMora++,(()=>{try{return sched(base)[n-1]}finally{noMora--}})()),pay=bc&&bc.rest>0.5?Math.round(bc.rest):0;
   const cur=c.int?'Interés pagado':c.np?'No pagó':c.split?'Abono parcial':CB[c.k][1];
@@ -768,15 +773,15 @@ function markCore0(l,n,v,dd){            // aplica Pagada / Pago de interés / P
   }else{
     if(c.int)msg='La cuota ya tiene el interés pagado';
     else if(c.k==='ok'&&!plan.any)msg='La cuota ya está pagada con abonos';
-    else if(intPer(l)+(dd||0)<=0)msg='El interés de este préstamo es $0: escribe el valor pagado en «Abonos → Solo interés»';
-    else{l.payments=pls;amt=intPer(l)+(dd||0);
+    else if(intPer(l,n-1)+(dd||0)<=0)msg='El interés de este préstamo es $0: escribe el valor pagado en «Abonos → Solo interés»';
+    else{l.payments=pls;amt=intPer(l,n-1)+(dd||0);
       l.payments.push({id:uid(),amount:amt,date:today(),method:'Transferencia',note:'Cuota '+n+': pago de interés',kind:'interes',man:n});msg='Cuota '+n+': interés de '+cop(amt)+' registrado, se suma una cuota al final'}
   }
   return{msg,amt};
 }
 async function setOv(id,n,v){
   const l=loans.find(x=>x.id===id),c=sched(l)[n-1],plan=unPlan(l,n);
-  if((v==='late'||v==='late0')&&!c.int&&intPer(l)+((v==='late'&&c.mora)?c.mora.dd:0)<=0){   // interés calculado en $0: se abre el abono «Solo interés» para escribir el valor
+  if((v==='late'||v==='late0')&&!c.int&&intPer(l,n-1)+((v==='late'&&c.mora)?c.mora.dd:0)<=0){   // interés calculado en $0: se abre el abono «Solo interés» para escribir el valor
     close_('mOv');payModal(id);$('pk').value='interes';$('pkh').style.display='';$('pa').value='';toast('El interés calculado de este préstamo es $0: escribe cuánto pagó de interés');return}
   const go=async()=>{
     const r=markCore(l,n,v);
@@ -795,7 +800,7 @@ function calDay(){const r=[];loans.forEach(l=>sched(l).forEach(c=>{if(c.date===c
 function calApply(v){
   const items=[...calSel].map(k=>{const [id,n]=k.split('|');return{id,n:+n}}).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:a.n-b.n);
   if(!items.length)return;
-  if((v==='late'||v==='late0')&&items.some(it=>intPer(loans.find(x=>x.id===it.id))<=0)){toast('Hay préstamos con interés calculado en $0: regístralo cuota por cuota (botón Pago de interés) para escribir el valor');return}
+  if((v==='late'||v==='late0')&&items.some(it=>intPer(loans.find(x=>x.id===it.id),it.n-1)<=0)){toast('Hay préstamos con interés calculado en $0: regístralo cuota por cuota (botón Pago de interés) para escribir el valor');return}
   const sim={};let amt=0,cnt=0,already=0;
   items.forEach(it=>{const L=sim[it.id]||(sim[it.id]=(l=>({...l,payments:(l.payments||[]).map(p=>({...p}))}))(loans.find(x=>x.id===it.id)));
     const r=markCore(L,it.n,v);if(r.amt>0||(v==='pend'&&/vuelve/.test(r.msg)))cnt++;else already++;amt+=r.amt});
@@ -827,7 +832,7 @@ function editPay(lid,pid){            // corregir el monto, fecha o nota de un a
 function kindChange(){
   const l=loans.find(x=>x.id===$('pid').value),s=st(l),i=$('pk').value==='interes';
   $('pkh').style.display=i?'':'none';
-  $('pa').value=fmtNum(i?intPer(l):Math.min(s.due||l.installmentAmount,s.rem));
+  $('pa').value=fmtNum(i?intPer(l,((sched(l).find(c=>c.k!=='ok'&&!c.int)||{n:1}).n)-1):Math.min(s.due||l.installmentAmount,s.rem));
 }
 function fillPay(total){const l=loans.find(x=>x.id===$('pid').value),s=st(l);$('pa').value=fmtNum(total?s.rem:Math.min(s.due||l.installmentAmount,s.rem))}
 async function savePay(){
@@ -850,7 +855,7 @@ function hist(id){
   $('hnotes').innerHTML=l.notes?`<div class="card" style="margin:10px 0;background:#fffbeb">📝 <b>Notas</b><div style="white-space:pre-wrap;margin-top:4px">${esc(l.notes)}</div></div>`:'';
   const AN=abNotes(l);
   $('hc').innerHTML=sched(l).map(c=>`<div class="card sp" style="margin-bottom:6px;cursor:pointer" onclick="ovModal('${l.id}',${c.n})"><div><b>Cuota ${c.n}/${tot(l)}</b> · ${c.date}${c.extra?' <span class="sm">(cuota extra)</span>':''}
-    <div class="sm">${c.int?'Su valor '+cop(c.amt)+' pasó a una cuota nueva al final':c.np?'No pagó: '+cop(c.npAdd)+' de interés se sumaron a la cuota '+c.npTo+' y se agregó una cuota al final':c.split?'Faltaron '+cop(c.split)+': pasaron '+(c.splitTo?'a la cuota '+c.splitTo:'a una cuota nueva al final'):cop(c.k==='ok'?c.amt:c.rest)+(c.part?' · abonado '+cop(c.part):'')}</div>${(AN[c.n-1]||[]).map(t=>`<div class="sm" style="color:#047857;font-weight:600">💵 ${esc(t)}</div>`).join('')}</div><div style="text-align:right">${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés pagado ${cop(c.ip)}${c.man?' ✎':''}</span>`:`<span class="pill ${CBL(c)[0]}">${CBL(c)[1]}${c.man?' ✎':''}</span>`}</div></div>`).join('');
+    <div class="sm">${c.int?'Su valor '+cop(c.amt)+' pasó a una cuota nueva al final':c.np?'No pagó: '+cop(c.npAdd)+' de interés se sumaron a la cuota '+c.npTo+' y se agregó una cuota al final':c.split?'Faltaron '+cop(c.split)+': pasaron '+(c.splitTo?'a la cuota '+c.splitTo:'a una cuota nueva al final'):cop(c.k==='ok'?c.amt:c.rest)+(c.part?' · abonado '+cop(c.part):'')+(c.ival&&c.k!=='ok'&&!c.mora?' · si no paga: interés '+cop(c.ival):'')}</div>${(AN[c.n-1]||[]).map(t=>`<div class="sm" style="color:#047857;font-weight:600">💵 ${esc(t)}</div>`).join('')}</div><div style="text-align:right">${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés pagado ${cop(c.ip)}${c.man?' ✎':''}</span>`:`<span class="pill ${CBL(c)[0]}">${CBL(c)[1]}${c.man?' ✎':''}</span>`}</div></div>`).join('');
   const ps=(l.payments||[]).slice().reverse(),DL=payDeltas(l);
   $('hp').innerHTML=ps.length?ps.map(p=>`<div class="card sp" style="margin-bottom:6px"><div><b>${cop(p.amount)}</b> ${DL[p.id]?`<span class="pill" style="background:#fee2e2;color:#b91c1c">residuo ${DL[p.id]>0?'+':'−'}${cop(Math.abs(DL[p.id]))}</span>`:''} ${p.kind==='interes'?'<span class="pill" style="background:#fef3c7;color:#92400e">Solo interés</span>':''} <span class="sm">${esc(p.method)}${p.man?' ✎':''}</span>
     <div class="sm">${p.date}${p.note?' · '+esc(p.note):''}</div></div></div>`).join('')
@@ -975,7 +980,7 @@ function calItem(l,c){               // checkbox para marcar + nombre del client
   const val=c.int?c.ip:(c.k==='ok'?c.amt:c.rest),key=l.id+'|'+c.n,on=calSel.has(key),ok=c.k==='ok';
   return `<div class="card" style="margin-bottom:6px;display:flex;gap:10px;align-items:center;${on&&!ok?'background:#e2e8f0;':''}">
     ${ok||c.int||c.np?'':`<input type="checkbox" ${on?'checked':''} onchange="calTog('${key}',this.checked)" style="width:26px;height:26px;flex:none;margin:0">`}
-    <div style="flex:1;cursor:pointer" onclick="close_('mCal');HBACK=true;hist('${l.id}')"><b style="${ok?'color:#059669':''}">${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}${c.int?' · interés pagado '+cop(c.ip):''}${c.mora?` · interés ${cop(c.mora.I)} + ${c.mora.days} día${c.mora.days===1?'':'s'} (${cop(c.mora.dd)})`:''}</div>${(abNotes(l)[c.n-1]||[]).map(t=>`<div class="sm" style="color:#047857;font-weight:600">💵 ${esc(t)}</div>`).join('')}</div>
+    <div style="flex:1;cursor:pointer" onclick="close_('mCal');HBACK=true;hist('${l.id}')"><b style="${ok?'color:#059669':''}">${esc(l.clientName)}</b><div class="sm">Cuota ${c.n}/${tot(l)}${c.int?' · interés pagado '+cop(c.ip):''}${c.ival&&c.k!=='ok'&&!c.int&&!c.np&&!c.mora?' · si no paga: interés '+cop(c.ival):''}${c.mora?` · interés ${cop(c.mora.I)} + ${c.mora.days} día${c.mora.days===1?'':'s'} (${cop(c.mora.dd)})`:''}</div>${(abNotes(l)[c.n-1]||[]).map(t=>`<div class="sm" style="color:#047857;font-weight:600">💵 ${esc(t)}</div>`).join('')}</div>
     <div style="text-align:right"><b style="${ok?'color:#059669':''}">${cop(val)}</b><div>${c.int?`<span class="pill" style="background:#fef3c7;color:#92400e">Interés</span>`:`<span class="pill ${CBL(c)[0]}">${CBL(c)[1]}</span>`}</div></div></div>`;
 }
 function calRemind(id,n){
@@ -1548,7 +1553,7 @@ function pdfCard(l){
   }else{
   txt('Saldo pendiente',24,y+8,10,'#64748b');txt(cop(s.rem),336,y+8,13,'#0f172a',1,'r');
   txt(s.next?'Próxima cuota: '+fdate(s.next)+'  -  '+cop(s.due||l.installmentAmount):'Préstamo pagado en su totalidad',24,y+28,10,'#334155',1);
-  if(s.next&&!NI)txt('Valor de interés, por no pago de la cuota: '+cop(intPer(l)),24,y+44,9.5,'#92400e',1);
+  if(s.next&&!NI)txt('Valor de interés, por no pago de la cuota: '+cop(intPer(l,((sched(l).find(c=>c.k!=='ok'&&!c.int)||{n:1}).n)-1)),24,y+44,9.5,'#92400e',1);
   txt('Gracias por su puntualidad.',W/2,y+(s.next&&!NI?68:54),9,'#64748b',0,'c');
   }
   txt('CastPrest · Generado el '+fdate(today()),W/2,y+(l.pdfSim||NI?68:82),8,'#94a3b8',0,'c');
