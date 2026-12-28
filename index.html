@@ -134,7 +134,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <label>💰 Valor del interés en pesos (opcional · te calcula el %)</label><input id="fv" type="text" inputmode="numeric" placeholder="Escribe el interés total en pesos" oninput="fmtMoney(this);if(!this.dataset.t)this.dataset.cb=$('fcalc').dataset.c||'';this.dataset.t=this.value?1:'';$('fq').value='';$('fq').dataset.t='';calc()">
   <label>⏰ Interés si no paga una cuota (opcional · % del valor de cada cuota)</label><input id="flr" type="number" min="0" step="0.1" placeholder="Ej. 20: cuota de 1.000.000 → interés 200.000">
   <label>🧮 Cuota fija (opcional · la última cuota paga lo que falte)</label><input id="fcf" type="text" inputmode="numeric" placeholder="Ej. 1.000.000: todas iguales y la última con el resto" oninput="fmtMoney(this);calc()">
-  <div id="fcpw" style="display:none"><label>¿En qué cuota va la diferente (la que queda con lo que falta)?</label><select id="fcp" onchange="calc()"></select>
+  <div id="fcpw" style="display:none" hidden><label>¿En qué cuota va la diferente (la que queda con lo que falta)?</label><select id="fcp" onchange="calc()"></select>
     <label>💵 Valor de esa cuota diferente (opcional · si lo escribes, el total se ajusta y recalcula el interés)</label><input id="fcd2" type="text" inputmode="numeric" placeholder="Ej. 500.000" oninput="fmtMoney(this);calc()"></div>
   <label>Mi ganancia (% del interés)</label><input id="fg" type="number" min="0" max="100" step="1" value="100" oninput="calc()">
   <label>Meses del préstamo (para el interés)</label><input id="fm" type="number" min="0.5" step="0.5" oninput="this.dataset.t=1;calc()">
@@ -567,7 +567,7 @@ function calc(){
     if(t<p)warn='<br><span style="color:#dc2626">⚠️ Con esa cuota no alcanzas a recuperar el capital.</span>'}
   else if($('fv').dataset.t&&num($('fv').value)>0&&p>0&&mo>0){const v=num($('fv').value);t=Math.round(p+v);rr=v/p/mo*100;$('fi').dataset.x=rr;$('fi').value=+rr.toFixed(2)}
   else{$('fi').dataset.x='';t=Math.round(p+p*r/100*mo)}
-  const cb=+$('fv').dataset.cb,cq0=($('fv').dataset.t&&cb>0&&t-cb*(n-1)>0)?cb:Math.ceil(t/n),fx=cuotaFija(t,n),cq=fx||cq0,lastc=t-cq*(n-1),kp=cuotaPos(n);$('fcpw').style.display=num($('fcf').value)>0&&n>1?'':'none';if(num($('fcf').value)>0&&!fx&&n>1)warn+='<br><span style="color:#dc2626">⚠️ Con esa cuota fija la última quedaría en cero o negativa: usa una cuota menor o menos cuotas.</span>';   // con interés en pesos la cuota se mantiene y la última absorbe la diferencia
+  const cb=+$('fv').dataset.cb,cq0=($('fv').dataset.t&&cb>0&&t-cb*(n-1)>0)?cb:Math.ceil(t/n),fx=cuotaFija(t,n),cq=fx||cq0,lastc=t-cq*(n-1),kp=cuotaPos(n);if(num($('fcf').value)>0&&!fx&&n>1)warn+='<br><span style="color:#dc2626">⚠️ Con esa cuota fija la última quedaría en cero o negativa: usa una cuota menor o menos cuotas.</span>';   // con interés en pesos la cuota se mantiene y la última absorbe la diferencia
   const X=xtraCalc(t,p,n,f),tt=t+X.a;   // tt: total con el interés por días extra
   $('fcalc').dataset.c=cq;
   if(!$('fv').dataset.t)$('fv').value=p>0?fmtNum(Math.max(0,t-p)):'';
