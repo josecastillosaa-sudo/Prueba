@@ -138,6 +138,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <label>Mi ganancia (% del interés) · fija en 50 %</label><input id="fg" type="number" value="50" readonly style="background:#f1f5f9" oninput="calc()">
   <label>Meses del préstamo (para el interés)</label><input id="fm" type="number" min="0.5" step="0.5" oninput="this.dataset.t=1;calc()">
   <label style="display:flex;gap:10px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" id="fsi" onchange="sinInt()" style="width:24px;height:24px;flex:none;margin:0"><span>💡 <b>Sin interés en las cuotas</b>: el total es solo el capital. El interés se cobra únicamente si no paga una cuota (20 % del valor de la cuota, o el % que pongas abajo).</span></label>
+  <label>Notas</label><textarea id="fo" rows="2"></textarea>
     <div style="height:10px"></div>
   </details>
   <div id="fcpw" style="display:none" hidden><label>¿En qué cuota va la diferente (la que queda con lo que falta)?</label><select id="fcp" onchange="calc()"></select>
@@ -151,7 +152,6 @@ body.locked>header,body.locked>main{visibility:hidden}
     <div id="fxb" style="display:none"><div class="row"><div><label>Días extra</label><input id="fxd" type="number" min="0" step="1" oninput="this.dataset.t=1;$('fxv').dataset.t='';calc()"></div>
     <div><label>Valor del interés</label><input id="fxv" type="text" inputmode="numeric" oninput="fmtMoney(this);this.dataset.t=1;calc()"></div></div></div>
   </div>
-  <label>Notas</label><textarea id="fo" rows="2"></textarea>
   <div class="card" id="fcalc" style="margin-top:10px;background:#f1f5f9"></div>
   <div class="row" style="margin-top:12px"><button class="l" onclick="close_('mLoan')">Cancelar</button><button onclick="saveLoan()">Guardar</button></div>
 </div></div>
@@ -598,7 +598,7 @@ function newLoan(){
 function editLoan(id){
   const l=loans.find(x=>x.id===id);close_('mHist');$('lt').textContent='Editar préstamo';
   $('lid').value=l.id;$('fn').value=l.clientName;$('fp').value=l.clientPhone;$('fa').value=fmtNum(l.principal);
-  $('fcf').value='';$('fcd2').value='';$('flr').value=l.lateRate||'';$('fcp').dataset.n='';$('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=l.interestRate;$('fsi').checked=+l.interestRate===0;$('fi').disabled=+l.interestRate===0;$('fadv').open=!!(+l.interestRate===0||Number(l.lateRate)>0||(l.cuotas&&l.cuotas.length));$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(FL(l.frequency),l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';pickCli();
+  $('fcf').value='';$('fcd2').value='';$('flr').value=l.lateRate||'';$('fcp').dataset.n='';$('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=l.interestRate;$('fsi').checked=+l.interestRate===0;$('fi').disabled=+l.interestRate===0;$('fadv').open=!!(+l.interestRate===0||Number(l.lateRate)>0||(l.cuotas&&l.cuotas.length)||!!(l.notes&&l.notes.trim()));$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(FL(l.frequency),l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';pickCli();
   $('ffd').value=l.firstDue||addP(l.startDate,l.frequency==='personalizada'?'mensual':l.frequency,1);$('ffd').dataset.t=1;
   const tb=l.totalAmount-(Number(l.extra1)||0);   // total sin el interés por días extra
   $('fxc').checked=(Number(l.extra1)||0)>0;$('fxd').dataset.t=l.extra1?1:'';$('fxv').dataset.t=l.extra1?1:'';$('fxd').value=l.extra1?(l.extraDays||0):'';$('fxv').value=l.extra1?fmtNum(l.extra1):'';
