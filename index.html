@@ -514,8 +514,8 @@ function render(){
   $('alert').style.display=od?'block':'none';$('alert').textContent=`⚠️ ${od} préstamo${od>1?'s':''} con pago vencido`;
   $('tabs').innerHTML=[['all','Todos'],['active','Al día'],['overdue','Vencidos'],['paid','Pagados']]
     .map(([f,n])=>`<button class="${filter===f?'on':''}" onclick="setFilter('${f}')">${n} (${cnt(f)})</button>`).join('');
-  const q=$('q').value.toLowerCase(), ord={overdue:0,active:1,paid:2};
-  const rows=(byPer?S:SL).filter(x=>inTab(x,filter)&&(x.l.clientName+' '+x.l.clientPhone).toLowerCase().includes(q))
+  const q=sk($('q').value), ord={overdue:0,active:1,paid:2};
+  const rows=(byPer?S:SL).filter(x=>inTab(x,filter)&&sk(x.l.clientName+' '+x.l.clientPhone).includes(q))
     .sort((a,b)=>ord[a.s.label]-ord[b.s.label]||String(a.s.next||'9999').localeCompare(String(b.s.next||'9999'))||a.l.clientName.localeCompare(b.l.clientName));   // dentro de cada estado, primero el que paga más pronto
   $('list').innerHTML=rows.length?rows.map(({l,s})=>`
     <div class="card" style="margin-bottom:10px">
@@ -1072,13 +1072,14 @@ function useSim(n){
 /* ---------- Clientes ---------- */
 let clients=JSON.parse(LS('cg_clients')||'[]');
 const nk=n=>String(n||'').trim().toLowerCase();
+const sk=n=>String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,'');   // búsqueda: sin tildes ni espacios
 const cntLoans=name=>loans.filter(x=>nk(x.clientName)===nk(name)).length;
 const keepCli=()=>SV('cg_clients',JSON.stringify(clients));
 const pushCli=()=>push({action:'setSetting',key:SK('clients'),value:clients});
 function fillDL(){}
 function showCli(all){               // lista propia de clientes (el datalist del navegador falla en el celular)
-  const box=$('dlc'),q=all?'':nk($('fn').value);
-  const L=clients.filter(c=>!q||nk(c.name).includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+  const box=$('dlc'),q=all?'':sk($('fn').value);
+  const L=clients.filter(c=>!q||sk(c.name).includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
   box.innerHTML=L.length?L.map(c=>`<div onpointerdown="event.preventDefault();pickName('${c.id}')" style="padding:11px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer"><b>${esc(c.name)}</b>${c.phone?` <span class="sm">· ${esc(c.phone)}</span>`:''}</div>`).join('')
     :'<div class="sm" style="padding:11px 12px">'+(clients.length?'Ningún cliente coincide':'Aún no hay clientes guardados')+'</div>';
   box.style.display='block';
@@ -1114,7 +1115,7 @@ function cliStats(c){
 function openCli(){$('clq').value='';cliRender();open_('mCli')}
 const CV=new Set();function cliVer(id){CV.has(id)?CV.delete(id):CV.add(id);cliRender()}   // clientes con los datos desplegados
 function cliRender(){
-  const q=nk($('clq').value),list=clients.filter(c=>!q||nk(c.name+' '+c.phone+' '+(c.cedula||'')).includes(q)).map(c=>({c,act:cliStats(c).act})).sort((a,b)=>(b.act>0)-(a.act>0)||a.c.name.localeCompare(b.c.name)).map(x=>x.c);   // primero los que tienen préstamos activos, luego los demás; cada grupo en orden alfabético
+  const q=sk($('clq').value),list=clients.filter(c=>!q||sk(c.name+' '+c.phone+' '+(c.cedula||'')).includes(q)).map(c=>({c,act:cliStats(c).act})).sort((a,b)=>(b.act>0)-(a.act>0)||a.c.name.localeCompare(b.c.name)).map(x=>x.c);   // primero los que tienen préstamos activos, luego los demás; cada grupo en orden alfabético
   $('cln').textContent=`${clients.length} cliente${clients.length===1?'':'s'} · ${loans.length} préstamo${loans.length===1?'':'s'} realizado${loans.length===1?'':'s'} en total`;
   $('cll').innerHTML=list.length?list.map(c=>{
     const t=cliStats(c),r=c.ref||{},hasRef=r.nombre||r.parentesco||r.cedula||r.direccion||r.celular;
@@ -1246,7 +1247,7 @@ function wdDetail(type,month,useRange){       // detalle por cliente y cuota (co
 }
 function wdTog(n){WDO.has(n)?WDO.delete(n):WDO.add(n);const y=$('wdl').scrollTop;wdDraw();$('wdl').scrollTop=y}
 function wdDraw(){
-  const {type,month,useRange}=WDS,W=wal(),RG=useRange?perRange():{A:'0000-00-00',B:'9999-99-99'},nz=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(),q=nz($('wdq')&&$('wdq').value);
+  const {type,month,useRange}=WDS,W=wal(),RG=useRange?perRange():{A:'0000-00-00',B:'9999-99-99'},nz=sk,q=nz($('wdq')&&$('wdq').value);
   const L=W.E.filter(e=>e.date>=RG.A&&e.date<=RG.B&&(!month||e.k===month)&&(type==='all'||(type==='done'?!!wd[e.id]:!wd[e.id]))&&(!q||nz(e.name).includes(q)));
   const tot=L.reduce((a,e)=>a+e.g,0),byC={};
   L.forEach(e=>(byC[e.name]=byC[e.name]||[]).push(e));
