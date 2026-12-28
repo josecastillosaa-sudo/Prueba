@@ -705,7 +705,9 @@ function ovModal(id,n){
   open_('mOv');
 }
 let AB={id:'',n:0,sel:null};
+const schedNM=l=>{noMora++;try{return sched(l)}finally{noMora--}};   // calendario con los valores originales (sin interés de mora): los abonos se reparten sobre estos
 function abCard(l,c){
+  c=schedNM(l)[c.n-1]||c;
   if(c.k==='ok')return '';
   return `<div class="card" style="border:2px solid #2563eb;margin-bottom:10px"><b>💵 Registrar abono a esta cuota</b><div class="sm">Falta ${cop(c.rest)}. Si es más, esta cuota queda pagada y el resto va a las cuotas que elijas; si es menos, lo que falta pasa a una cuota nueva al final.</div>
     <label>Monto del abono</label><input id="abm" inputmode="numeric" value="${fmtNum(c.rest)}" oninput="fmtMoney(this);abPrev()">
@@ -713,7 +715,7 @@ function abCard(l,c){
     <button id="abgo" style="width:100%;margin-top:8px" onclick="abSave()">Guardar abono</button></div>`;
 }
 function abPlan(l,n,a){
-  const S=sched(l),c=S[n-1],rest=c.rest;
+  const S=schedNM(l),c=S[n-1],rest=c.rest;
   if(a<=0.5)return{err:'Escribe el monto del abono'};
   if(a<rest-0.5){const cand=S.filter(x=>x.n!==n&&x.k!=='ok').sort((x,y)=>x.n-y.n),to=AB.to&&cand.some(x=>x.n===AB.to)?AB.to:null;
     return{pin:[{n,a,close:true,to}],short:rest-a,over:0,left:0,cand,rest,sel:new Map(),to}}
