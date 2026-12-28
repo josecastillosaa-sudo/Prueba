@@ -128,17 +128,20 @@ body.locked>header,body.locked>main{visibility:hidden}
   <input id="fp" type="hidden">   <!-- el teléfono viene de los datos del cliente -->
   <div class="row"><div><label>Capital</label><input id="fa" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoney(this);calc()"></div>
   <div><label>Interés mensual %</label><input id="fi" type="number" min="0" step="any" value="20" oninput="$('fq').value='';$('fq').dataset.t='';$('fv').dataset.t='';calc()"></div></div>
-  <label style="display:none;gap:10px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" id="fsi" onchange="sinInt()" style="width:24px;height:24px;flex:none;margin:0"><span>💡 <b>Sin interés en las cuotas</b>: el total es solo el capital. El interés se cobra únicamente si no paga una cuota (20 % del valor de la cuota, o el % que pongas abajo).</span></label>
   <div class="row"><div><label>Cuotas</label><input id="fc" type="number" min="1" value="1" oninput="calc()"></div>
   <div><label>Periodo de las cuotas</label><select id="ff" onchange="autoFirst();calc()"><option value="q5-20">Quincena 05-20</option><option value="q15-30">Quincena 15-30</option><option value="q25-10">Quincena 25-10</option><option value="semanal">Semanal</option><option value="mensual" selected>Mensual</option></select></div></div>
   <label>💵 Valor de la cuota (opcional · te calcula el interés)</label><input id="fq" type="text" inputmode="numeric" placeholder="Escribe la cuota y te digo el interés" oninput="fmtMoney(this);this.dataset.t=this.value?1:'';$('fv').dataset.t='';calc()">
+  <details id="fadv" style="margin-top:12px;border:1px solid #cbd5e1;border-radius:12px;padding:0 12px"><summary style="cursor:pointer;padding:12px 0;font-weight:600;color:#334155;list-style:none">☰ Opciones avanzadas <span class="sm" style="font-weight:400">(toca para ver o editar)</span></summary>
   <label>💰 Valor del interés en pesos (opcional · te calcula el %)</label><input id="fv" type="text" inputmode="numeric" placeholder="Escribe el interés total en pesos" oninput="fmtMoney(this);if(!this.dataset.t)this.dataset.cb=$('fcalc').dataset.c||'';this.dataset.t=this.value?1:'';$('fq').value='';$('fq').dataset.t='';calc()">
-  <label hidden>⏰ Interés si no paga una cuota (opcional · % del valor de cada cuota)</label><input hidden id="flr" type="number" min="0" step="0.1" placeholder="Ej. 20 (vacío en préstamos sin interés = 20)">
-  <label hidden>🧮 Cuota fija (opcional · la última cuota paga lo que falte)</label><input hidden id="fcf" type="text" inputmode="numeric" placeholder="Ej. 1.000.000: todas iguales y la última con el resto" oninput="fmtMoney(this);calc()">
+  <label>⏰ Interés si no paga una cuota (opcional · % del valor de cada cuota)</label><input id="flr" type="number" min="0" step="0.1" placeholder="Ej. 20 (vacío en préstamos sin interés = 20)">
+  <label>🧮 Cuota fija (opcional · la última cuota paga lo que falte)</label><input id="fcf" type="text" inputmode="numeric" placeholder="Ej. 1.000.000: todas iguales y la última con el resto" oninput="fmtMoney(this);calc()">
+  <label>Mi ganancia (% del interés) · normal: 50</label><input id="fg" type="number" min="0" max="100" step="1" value="50" oninput="calc()">
+  <label>Meses del préstamo (para el interés)</label><input id="fm" type="number" min="0.5" step="0.5" oninput="this.dataset.t=1;calc()">
+  <label style="display:flex;gap:10px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" id="fsi" onchange="sinInt()" style="width:24px;height:24px;flex:none;margin:0"><span>💡 <b>Sin interés en las cuotas</b>: el total es solo el capital. El interés se cobra únicamente si no paga una cuota (20 % del valor de la cuota, o el % que pongas abajo).</span></label>
+    <div style="height:10px"></div>
+  </details>
   <div id="fcpw" style="display:none" hidden><label>¿En qué cuota va la diferente (la que queda con lo que falta)?</label><select id="fcp" onchange="calc()"></select>
     <label>💵 Valor de esa cuota diferente (opcional · si lo escribes, el total se ajusta y recalcula el interés)</label><input id="fcd2" type="text" inputmode="numeric" placeholder="Ej. 500.000" oninput="fmtMoney(this);calc()"></div>
-  <label hidden>Mi ganancia (% del interés) · fija en 50 %</label><input hidden id="fg" type="number" min="0" max="100" step="1" value="50" readonly style="background:#f1f5f9" oninput="calc()">
-  <label hidden>Meses del préstamo (para el interés)</label><input hidden id="fm" type="number" min="0.5" step="0.5" oninput="this.dataset.t=1;calc()">
   <label>Fecha de inicio del préstamo</label><input id="fd" type="date" onchange="autoFirst();calc()">
   <div id="fone"><label>📅 Fecha de la primera cuota (cualquier día)</label><input id="ffd" type="date" oninput="this.dataset.t=1;calc()"></div>
   <div id="fcd"></div>
@@ -590,12 +593,12 @@ function newLoan(){
   $('lt').textContent='Nuevo préstamo';
   $('dlc').style.display='none';
   ['lid','fn','fp','fa','fo','fcf','fcd2','flr'].forEach(i=>$(i).value='');$('fcp').dataset.n='';$('fcn').textContent='';
-  $('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=20;$('fi').disabled=false;$('fsi').checked=false;$('fc').value=1;$('ff').value='mensual';$('fd').value=today();$('ffd').dataset.t='';$('fm').dataset.t='';$('fg').value=50;$('fxc').checked=false;$('fxd').dataset.t='';$('fxv').dataset.t='';$('fxd').value='';$('fxv').value='';autoFirst();calc();open_('mLoan');
+  $('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=20;$('fi').disabled=false;$('fsi').checked=false;$('fadv').open=false;$('fc').value=1;$('ff').value='mensual';$('fd').value=today();$('ffd').dataset.t='';$('fm').dataset.t='';$('fg').value=50;$('fxc').checked=false;$('fxd').dataset.t='';$('fxv').dataset.t='';$('fxd').value='';$('fxv').value='';autoFirst();calc();open_('mLoan');
 }
 function editLoan(id){
   const l=loans.find(x=>x.id===id);close_('mHist');$('lt').textContent='Editar préstamo';
   $('lid').value=l.id;$('fn').value=l.clientName;$('fp').value=l.clientPhone;$('fa').value=fmtNum(l.principal);
-  $('fcf').value='';$('fcd2').value='';$('flr').value=l.lateRate||'';$('fcp').dataset.n='';$('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=l.interestRate;$('fsi').checked=+l.interestRate===0;$('fi').disabled=+l.interestRate===0;$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(FL(l.frequency),l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';pickCli();
+  $('fcf').value='';$('fcd2').value='';$('flr').value=l.lateRate||'';$('fcp').dataset.n='';$('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=l.interestRate;$('fsi').checked=+l.interestRate===0;$('fi').disabled=+l.interestRate===0;$('fadv').open=!!(+l.interestRate===0||Number(l.lateRate)>0||(l.cuotas&&l.cuotas.length)||pp(l)!==50);$('fc').value=l.installments;if(![...$('ff').options].some(o=>o.value===l.frequency))$('ff').add(new Option(FL(l.frequency),l.frequency));$('ff').value=l.frequency;$('fd').value=l.startDate;$('fo').value=l.notes||'';pickCli();
   $('ffd').value=l.firstDue||addP(l.startDate,l.frequency==='personalizada'?'mensual':l.frequency,1);$('ffd').dataset.t=1;
   const tb=l.totalAmount-(Number(l.extra1)||0);   // total sin el interés por días extra
   $('fxc').checked=(Number(l.extra1)||0)>0;$('fxd').dataset.t=l.extra1?1:'';$('fxv').dataset.t=l.extra1?1:'';$('fxd').value=l.extra1?(l.extraDays||0):'';$('fxv').value=l.extra1?fmtNum(l.extra1):'';
