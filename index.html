@@ -137,7 +137,7 @@ body.locked>header,body.locked>main{visibility:hidden}
   <label>🧮 Cuota fija (opcional · la última cuota paga lo que falte)</label><input id="fcf" type="text" inputmode="numeric" placeholder="Ej. 1.000.000: todas iguales y la última con el resto" oninput="fmtMoney(this);calc()">
   <div id="fcpw" style="display:none" hidden><label>¿En qué cuota va la diferente (la que queda con lo que falta)?</label><select id="fcp" onchange="calc()"></select>
     <label>💵 Valor de esa cuota diferente (opcional · si lo escribes, el total se ajusta y recalcula el interés)</label><input id="fcd2" type="text" inputmode="numeric" placeholder="Ej. 500.000" oninput="fmtMoney(this);calc()"></div>
-  <label>Mi ganancia (% del interés)</label><input id="fg" type="number" min="0" max="100" step="1" value="100" oninput="calc()">
+  <label>Mi ganancia (% del interés) · fija en 50 %</label><input id="fg" type="number" min="0" max="100" step="1" value="50" readonly style="background:#f1f5f9" oninput="calc()">
   <label>Meses del préstamo (para el interés)</label><input id="fm" type="number" min="0.5" step="0.5" oninput="this.dataset.t=1;calc()">
   <label>Fecha de inicio del préstamo</label><input id="fd" type="date" onchange="autoFirst();calc()">
   <div id="fone"><label>📅 Fecha de la primera cuota (cualquier día)</label><input id="ffd" type="date" oninput="this.dataset.t=1;calc()"></div>
@@ -306,7 +306,7 @@ const intPer=(l,i,b)=>{   // interés del periodo; con «lateRate» (% de la cuo
   if(lateOf(l)>0&&i!=null){const n=l.installments,ex=Number(l.extra1)||0,v=(b&&b[i]!=null)?b[i]:(Array.isArray(l.cuotas)&&l.cuotas[i]!=null)?Number(l.cuotas[i]):(i>=n?Number(l.installmentAmount):i===n-1?l.totalAmount-ex-l.installmentAmount*(n-1):Number(l.installmentAmount));return Math.round(Math.max(0,v)*lateOf(l)/100/100)*100}
   const x=l.principal*l.interestRate/100*(isQ(l.frequency)?.5:l.frequency==='semanal'?.25:1),r=Math.round(x/1000)*1000;return r>0?r:Math.round(x)};   // interés del periodo, redondeado al millar (128.333 → 128.000)
 const rt=l=>+(+l.interestRate).toFixed(2);   // el interés se muestra con máximo 2 decimales
-const pp=l=>l.profitPct===''||l.profitPct==null?100:+l.profitPct;
+const pp=l=>l.profitPct===''||l.profitPct==null?50:+l.profitPct;
 const num=v=>+String(v||'').replace(/\D/g,'')||0;
 const fmtNum=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 function fmtMoney(el){
@@ -347,9 +347,15 @@ function syncWhy(e){   // explica por qué falló la sincronización (antes solo
   if(/Failed to fetch|NetworkError|Load failed|TypeError/i.test(m))return['URL o internet','No se pudo abrir la URL: revisa que esté completa (termina en /exec), que el script esté implementado como «Cualquier persona» y que tengas internet.'];
   return['Error: '+m.slice(0,40),'Error de sincronización: '+m];
 }
+async function migProfit(remote){   // una sola vez por usuario: los préstamos que estaban con 100 % de ganancia pasan a 50 %
+  if(LS('cg_mig50')||!UP)return;
+  const ch=loans.filter(l=>pp(l)===100);ch.forEach(l=>{l.profitPct=50});
+  if(ch.length){keep();if(remote){for(const l of ch)await api({action:'saveLoan',loan:l})}else SV('cg_dirty','1')}
+  SV('cg_mig50','1');
+}
 async function load(){
   if(!UP)return;
-  if(!syncOn()){status('local','Solo local');return}
+  if(!syncOn()){await migProfit(false);status('local','Solo local');return}
   try{
     status('wait','Sincronizando…');
     for(const id of dels())await api({action:'deleteLoan',id});localStorage.removeItem(kk('cg_dels'));
@@ -359,7 +365,7 @@ async function load(){
     loans=j.loans;
     for(const l of loans){if(!(Array.isArray(l.cuotas)&&l.cuotas.length)&&cq0[l.id]&&cq0[l.id].length===l.installments){l.cuotas=cq0[l.id];await api({action:'saveLoan',loan:l})}}
     for(const l of loans.filter(x=>!x.owner)){l.owner=UP;await api({action:'saveLoan',loan:l})}   // adopta préstamos antiguos sin dueño
-    keep();
+    await migProfit(true);keep();
     const sv=k=>j.settings[SK(k)]!==undefined?j.settings[SK(k)]:(isLegacy()?j.settings[k]:undefined);
     if(sv('wd')){try{wd=JSON.parse(sv('wd'));keepWd()}catch(_){}}else if(Object.keys(wd).length)pushWd();
     if(sv('clients')){try{clients=JSON.parse(sv('clients'));keepCli()}catch(_){}}else if(clients.length)pushCli();
@@ -584,7 +590,7 @@ function newLoan(){
   $('lt').textContent='Nuevo préstamo';
   $('dlc').style.display='none';
   ['lid','fn','fp','fa','fo','fcf','fcd2','flr'].forEach(i=>$(i).value='');$('fcp').dataset.n='';$('fcn').textContent='';
-  $('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=20;$('fi').disabled=false;$('fsi').checked=false;$('fc').value=1;$('ff').value='mensual';$('fd').value=today();$('ffd').dataset.t='';$('fm').dataset.t='';$('fg').value=LS('cg_pp')||100;$('fxc').checked=false;$('fxd').dataset.t='';$('fxv').dataset.t='';$('fxd').value='';$('fxv').value='';autoFirst();calc();open_('mLoan');
+  $('fv').value='';$('fv').dataset.t='';$('fv').dataset.cb='';$('fq').value='';$('fq').dataset.t='';$('fi').dataset.x='';$('fi').value=20;$('fi').disabled=false;$('fsi').checked=false;$('fc').value=1;$('ff').value='mensual';$('fd').value=today();$('ffd').dataset.t='';$('fm').dataset.t='';$('fg').value=50;$('fxc').checked=false;$('fxd').dataset.t='';$('fxv').dataset.t='';$('fxd').value='';$('fxv').value='';autoFirst();calc();open_('mLoan');
 }
 function editLoan(id){
   const l=loans.find(x=>x.id===id);close_('mHist');$('lt').textContent='Editar préstamo';
