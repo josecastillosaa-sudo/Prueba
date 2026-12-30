@@ -233,8 +233,8 @@ body.locked>header,body.locked>main{visibility:hidden}
   <p class="sm" id="wtn"></p>
   <div class="card" style="background:#f1f5f9;margin-top:8px"><input type="hidden" id="wti">
     <b id="wtt">Agregar cliente a la lista</b>
-    <label>Cliente</label><input id="wtc" autocomplete="off">
-    <label>Teléfono</label><input id="wtp" inputmode="tel">
+    <label>Cliente</label><div style="position:relative"><input id="wtc" autocomplete="off" oninput="this.dataset.ph='';wtShow(0)" onfocus="wtShow(1)" style="padding-right:44px"><button type="button" onclick="wtTog()" aria-label="Ver clientes de la lista" style="position:absolute;right:4px;top:4px;bottom:4px;width:38px;padding:0;background:#e2e8f0;color:#334155;border-radius:8px">▾</button>
+    <div id="wtdl" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;max-height:220px;overflow:auto;background:#fff;border:1px solid var(--b);border-radius:10px;box-shadow:0 8px 20px rgba(15,23,42,.18);z-index:30"></div></div>
     <div class="row"><div><label>Monto que solicita</label><input id="wta" type="text" inputmode="numeric" placeholder="0" oninput="fmtMoney(this)"></div>
     <div><label>Fecha de solicitud</label><input id="wtd" type="date"></div></div>
     <label>Nota (opcional)</label><input id="wto">
@@ -1192,19 +1192,28 @@ function cliDel(){
 let waits=JSON.parse(LS('cg_waits')||'[]'),WORD='d',WAITID='';
 const keepW=()=>SV('cg_waits',JSON.stringify(waits)),pushW=()=>push({action:'setSetting',key:SK('waits'),value:waits});
 const wtF=d=>String(d||'').split('-').reverse().join('/');
-function wtClear(){$('wti').value='';$('wtc').value='';$('wtp').value='';$('wta').value='';$('wto').value='';$('wtd').value=today();$('wtt').textContent='Agregar cliente a la lista'}
+function wtClear(){$('wti').value='';$('wtc').value='';$('wtc').dataset.ph='';$('wtdl').style.display='none';$('wta').value='';$('wto').value='';$('wtd').value=today();$('wtt').textContent='Agregar cliente a la lista'}
+function wtShow(all){
+  const box=$('wtdl'),q=all?'':sk($('wtc').value);
+  const L=clients.filter(c=>!q||sk(c.name).includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+  box.innerHTML=L.length?L.map(c=>`<div onpointerdown="event.preventDefault();wtPick('${c.id}')" style="padding:11px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer"><b>${esc(c.name)}</b>${c.phone?` <span class="sm">· ${esc(c.phone)}</span>`:''}</div>`).join(''):'<div class="sm" style="padding:11px 12px">'+(clients.length?'Ningún cliente guardado coincide (se agregará como nuevo)':'Aún no hay clientes guardados')+'</div>';
+  box.style.display='block';
+}
+function wtTog(){const b=$('wtdl');b.style.display==='block'?b.style.display='none':wtShow(1)}
+function wtPick(id){const c=clients.find(x=>x.id===id);if(!c)return;$('wtc').value=c.name;$('wtc').dataset.ph=c.phone||'';$('wtdl').style.display='none';$('wta').focus()}
+document.addEventListener('pointerdown',e=>{const b=$('wtdl');if(b&&b.style.display==='block'&&!e.target.closest('#wtdl')&&e.target.id!=='wtc'&&!e.target.closest('[aria-label="Ver clientes de la lista"]'))b.style.display='none'});
 function wtOpen(){wtClear();wtRender();open_('mWt')}
 function wtOrd(){WORD=WORD==='d'?'m':'d';wtRender()}
 function wtSave(){
   const name=$('wtc').value.trim(),amount=num($('wta').value);
   if(!name||amount<=0){toast('Escribe el cliente y el monto que solicita');return}
-  let phone=$('wtp').value.trim();
+  let phone=$('wtc').dataset.ph||'';
   if(!phone){const c=clients.find(x=>sk(x.name)===sk(name));if(c)phone=c.phone||''}
   const w={id:$('wti').value||uid(),name,phone,amount,date:$('wtd').value||today(),note:$('wto').value.trim()};
   const i=waits.findIndex(x=>x.id===w.id);i>=0?waits[i]=w:waits.push(w);
   keepW();pushW();wtClear();wtRender();toast('Agregado a la lista');
 }
-function wtEdit(id){const w=waits.find(x=>x.id===id);if(!w)return;$('wti').value=w.id;$('wtc').value=w.name;$('wtp').value=w.phone||'';$('wta').value=fmtNum(w.amount);$('wtd').value=w.date;$('wto').value=w.note||'';$('wtt').textContent='Editando solicitud';$('wtc').scrollIntoView({block:'center'})}
+function wtEdit(id){const w=waits.find(x=>x.id===id);if(!w)return;$('wti').value=w.id;$('wtc').value=w.name;$('wtc').dataset.ph=w.phone||'';$('wta').value=fmtNum(w.amount);$('wtd').value=w.date;$('wto').value=w.note||'';$('wtt').textContent='Editando solicitud';$('wtc').scrollIntoView({block:'center'})}
 function wtDel(id){const w=waits.find(x=>x.id===id);if(!w)return;ask('Quitar de la lista','¿Quitar a '+w.name+' de la lista de espera?',()=>{waits=waits.filter(x=>x.id!==id);keepW();pushW();wtRender()},'Quitar')}
 function wtGive(id){
   const w=waits.find(x=>x.id===id);if(!w)return;close_('mWt');newLoan();
