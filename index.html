@@ -1419,7 +1419,9 @@ function perCalc(){
       if(p.date<=B){r.cumInt+=ii;r.cumCap+=cp;r.pays.push({date:p.date,ii,cp})}
       if(inR(p.date)){r.cobInt+=ii;r.cobCap+=cp;r.cn++}
     });
-    sched(l).forEach(c=>{if(pxIn(c,A,B)){r.pxRest+=c.rest;r.pxCap+=c.rest*ratio;r.pxInt+=c.rest*(1-ratio);r.n++;r.cl.push('cuota '+c.n+' ('+c.date.slice(5)+') '+cop(c.rest)+(c.date<A?' ↪ pendiente de un periodo anterior':''))}});
+    const SC=sched(l),xI={};SC.forEach(c=>{if(c.np&&c.npTo)xI[c.npTo]=(xI[c.npTo]||0)+c.npAdd});   // interés que «No pagó» sumó a otra cuota
+    SC.forEach(c=>{if(pxIn(c,A,B)){const iOnly=(c.mora||c.int)?c.rest:Math.min(c.rest,xI[c.n]||0),ci=iOnly+(c.rest-iOnly)*(1-ratio);   // cuota de solo interés (por días de atraso): todo es interés; el resto se reparte según capital/interés del préstamo
+      r.pxRest+=c.rest;r.pxCap+=c.rest-ci;r.pxInt+=ci;r.n++;r.cl.push('cuota '+c.n+' ('+c.date.slice(5)+') '+cop(c.rest)+(c.date<A?' ↪ pendiente de un periodo anterior':''))}});
     r.pxG=r.pxInt*g;rows.push(r);
   });
   const sum=k=>rows.reduce((a,r)=>a+r[k],0),W=wal().E.filter(e=>inR(e.date));
