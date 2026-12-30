@@ -514,7 +514,7 @@ function setFilter(f){filter=f;render()}
 function render(){
   const S=loans.map(l=>({l,s:st(l)})),RG=perRange(),SL=S.filter(x=>x.l.startDate>=RG.A&&x.l.startDate<=RG.B);   // la lista sigue el periodo elegido (Todo / Quincena / Mes / Año): préstamos realizados en él
   const PI=l=>(l.payments||[]).filter(p=>p.date>=RG.A&&p.date<=RG.B).reduce((a,p)=>a+Number(p.amount),0),byPer=per.t!=='all';   // con un periodo elegido, «Pagados» = los que pagaron algo en ese periodo (coincide con «Cuotas cobradas»)
-  const PX=l=>sched(l).filter(c=>c.k!=='ok'&&c.date>=RG.A&&c.date<=RG.B),   // cuotas sin pagar con fecha dentro del periodo (las mismas de «Por cobrar»)
+  const PX=l=>sched(l).filter(c=>pxIn(c,RG.A,RG.B)),   // cuotas sin pagar con fecha dentro del periodo (las mismas de «Por cobrar»)
     pxm=new Map(),PXs=l=>{if(!pxm.has(l))pxm.set(l,PX(l));return pxm.get(l)};
   const inTab=(x,f)=>!byPer?(f==='all'||x.s.label===f):f==='all'?(PXs(x.l).length>0||PI(x.l)>0.5):f==='paid'?PI(x.l)>0.5:(x.s.label===f&&PXs(x.l).length>0);   // con periodo: la lista sigue lo que se cobra / se cobró en él
   let ap=0,ac=0,pe=0,rc=0,ie=0,ip=0,ge=0,gp=0;
@@ -1404,6 +1404,8 @@ function perUI(){
   <div class="sp" style="align-items:center;margin-bottom:6px">${per.t==='all'?'<b>'+R.label+'</b>':`<button type="button" onclick="perNav(-1)" style="padding:6px 12px;background:#e2e8f0;color:#334155">◀</button><b style="text-transform:capitalize;text-align:center">${R.label}</b><button type="button" onclick="perNav(1)" style="padding:6px 12px;background:#e2e8f0;color:#334155">▶</button>`}</div>`;
 }
 const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:0;
+// «Por cobrar» de un periodo: las cuotas sin pagar con fecha en él. Lo que no se pagó en un periodo ya terminado pasa al periodo actual (el que incluye hoy), para no perder el rastro.
+const pxIn=(c,A,B)=>{const t=today();return c.k!=='ok'&&(c.date>=A&&c.date<=B?B>=t:(t>=A&&t<=B&&c.date<A))};
 function perCalc(){
   const {A,B,label}=perRange(),all=per.t==='all',inR=d=>d>=A&&d<=B,rows=[];
   loans.forEach(l=>{
@@ -1417,7 +1419,7 @@ function perCalc(){
       if(p.date<=B){r.cumInt+=ii;r.cumCap+=cp;r.pays.push({date:p.date,ii,cp})}
       if(inR(p.date)){r.cobInt+=ii;r.cobCap+=cp;r.cn++}
     });
-    sched(l).forEach(c=>{if(c.k!=='ok'&&inR(c.date)){r.pxRest+=c.rest;r.pxCap+=c.rest*ratio;r.pxInt+=c.rest*(1-ratio);r.n++;r.cl.push('cuota '+c.n+' ('+c.date.slice(5)+') '+cop(c.rest))}});
+    sched(l).forEach(c=>{if(pxIn(c,A,B)){r.pxRest+=c.rest;r.pxCap+=c.rest*ratio;r.pxInt+=c.rest*(1-ratio);r.n++;r.cl.push('cuota '+c.n+' ('+c.date.slice(5)+') '+cop(c.rest)+(c.date<A?' ↪ pendiente de un periodo anterior':''))}});
     r.pxG=r.pxInt*g;rows.push(r);
   });
   const sum=k=>rows.reduce((a,r)=>a+r[k],0),W=wal().E.filter(e=>inR(e.date));
