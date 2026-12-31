@@ -80,7 +80,7 @@ body.locked>header,body.locked>main{visibility:hidden}
     <div class="sm" style="color:#166534" id="knxl">📅 Próximo a cobrar</div>
     <b id="knx" style="font-size:26px;display:block;margin-top:2px">$0</b><div class="sm" id="knxd" style="color:#166534"></div></div>
   <div id="perbar"></div>
-  <div class="sp" style="margin:0 0 6px;align-items:center"><span class="sm">Toca una casilla para ver de dónde sale cada cantidad.</span><button type="button" onclick="khOpen()" style="padding:6px 10px;background:#e2e8f0;color:#334155;white-space:nowrap">👁 Casillas</button></div>
+  <div class="sp" style="margin:0 0 6px;align-items:center"><span class="sm">Toca una casilla para ver de dónde sale cada cantidad.</span><span style="display:flex;gap:6px"><button type="button" onclick="cuadre()" style="padding:6px 10px;background:#e2e8f0;color:#334155;white-space:nowrap">🧮 Cuadre</button><button type="button" onclick="khOpen()" style="padding:6px 10px;background:#e2e8f0;color:#334155;white-space:nowrap">👁 Casillas</button></span></div>
   <div class="grid" id="kpis">
     <div class="card k" style="cursor:pointer" onclick="kpi(1)" data-k="1"><span>Monto Prestado</span><b id="k1">$0</b></div>
     <div class="card k" style="cursor:pointer" onclick="kpi(2)" data-k="2"><span>Préstamos activos</span><b id="k2">0</b></div>
@@ -1419,6 +1419,31 @@ function perUI(){
 const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:0;
 // «Por cobrar» de un periodo: las cuotas sin pagar con fecha en él. Lo que no se pagó en un periodo ya terminado pasa al periodo actual (el que incluye hoy), para no perder el rastro.
 const pxIn=(c,A,B)=>{const t=today();return c.k!=='ok'&&(c.date>=A&&c.date<=B?B>=t:(t>=A&&t<=B&&c.date<A))};
+/* ---------- Cuadre: Cuotas cobradas − Monto Prestado − Mi ganancia cobrada  vs  Monto disponible ---------- */
+function cuadre(){
+  const o=capOnly;capOnly=false;let C,C2;try{C=perCalc();C2=perCalcCap()}finally{capOnly=o}
+  const {A,B}=perRange(),BC=B>=today()?'9999-99-99':B,inR=d=>d>=A&&d<=B,E=wal().E,sm=(L,f)=>L.reduce((a,x)=>a+f(x),0);
+  const R=C.V[11]-C.V[1]-C.V[7],D=C2.V[5],diff=D-R;
+  const cap=sm(C2.apList,x=>+x.amount),ret=sm(C2.retList,x=>+x.amount),cumIn=sm(C2.rows,r=>r.cumCap+r.cumInt),cumL=sm(C2.rows,r=>r.cumLent);
+  const before=sm(loans.filter(l=>l.startDate<A),l=>l.principal),after=sm(loans.filter(l=>l.startDate>B&&l.startDate<=BC),l=>l.principal),paidAll=(cumL-C.V[1])-before-after;
+  const inv=sm(E.filter(e=>inR(e.date)&&wd[e.id]&&wd[e.id].mode==='inv'),e=>e.g),retOther=sm(E.filter(e=>!inR(e.date)&&wd[e.id]&&wd[e.id].mode!=='inv'&&wd[e.id].date<=BC),e=>e.g),gr=gretSum(A,B);
+  const items=[['Capital que ingresaste (acumulado)',cap,'Suma al monto disponible, pero no está en la resta.'],
+    ['Retiros de capital',-ret,'Los registrados en el detalle del monto disponible.'],
+    ['Cuotas cobradas en otras fechas',cumIn-C.V[11],'Lo cobrado fuera de este periodo también cuenta en el monto disponible.'],
+    ['Préstamos entregados antes de este periodo',-before,'Ya se descontaron del monto disponible, pero no están en «Monto Prestado» de este periodo.'],
+    ['Préstamos con fecha posterior al periodo',-after,'En el periodo actual se descuentan todos los préstamos registrados, aunque tengan fecha futura.'],
+    ['Préstamos ya pagados (solo en «Todo»)',-paidAll,'La casilla «Monto Prestado» de «Todo» solo cuenta los préstamos activos.'],
+    ['Ganancia invertida',inv,'Está en «Mi ganancia cobrada», pero no sale del monto disponible: se queda en el negocio.'],
+    ['Ganancia retirada de pagos de otras fechas',-retOther,'Sale del monto disponible, pero «Mi ganancia cobrada» solo cuenta los pagos de este periodo.'],
+    ['Retiros de mi ganancia',-gr,'Restan de «Mi ganancia cobrada», pero no del monto disponible (esa ganancia ya había salido).']];
+  const res=diff-sm(items,x=>x[1]),ok=Math.abs(diff)<0.5,rows=items.filter(x=>Math.abs(x[1])>0.5);
+  const sg=v=>(v<0?'−':'+')+cop(Math.abs(v)),ln=(t,v,b)=>`<div class="sp" style="padding:4px 0${b?';font-weight:700;border-top:1px solid #cbd5e1;margin-top:4px':''}"><span>${t}</span><span>${v}</span></div>`;
+  $('wdt').textContent='🧮 Cuadre · '+C.label;
+  $('wds').innerHTML=`<div class="card" style="background:#f8fafc">${ln('Cuotas cobradas (con interés)',cop(C.V[11]))}${ln('− Monto Prestado',cop(C.V[1]))}${ln('− Mi ganancia cobrada',cop(C.V[7]))}${ln('= Resta',cop(R),1)}${ln('Monto disponible',cop(D))}${ln('Diferencia (disponible − resta)',(Math.abs(diff)<0.5?'$0':sg(diff)),1)}</div>
+    <div class="card" style="margin-top:8px;background:${ok?'#d1fae5':Math.abs(res)<0.5?'#fef3c7':'#fee2e2'};font-weight:700">${ok?'✔ Cuadra: no hay diferencias en este periodo.':Math.abs(res)<0.5?'La diferencia de '+cop(Math.abs(diff))+' está explicada abajo; las casillas están correctas.':'⚠ Quedan '+cop(Math.abs(res))+' sin explicar: avísame para revisarlo.'}</div>`;
+  $('wdl').innerHTML=(ok?'':'<div class="sm" style="margin:8px 0 4px"><b>Por qué hay diferencia</b> (cada línea suma o resta a la resta hasta llegar al monto disponible):</div>'+rows.map(x=>`<div class="card" style="margin-bottom:6px"><div class="sp"><b>${x[0]}</b><b style="color:${x[1]<0?'#dc2626':'#059669'}">${sg(x[1])}</b></div><div class="sm">${x[2]}</div></div>`).join('')+(Math.abs(res)>=0.5?`<div class="card" style="margin-bottom:6px;background:#fee2e2"><div class="sp"><b>Sin explicar</b><b>${sg(res)}</b></div></div>`:''));
+  open_('mWd');
+}
 function perCalc(){
   const {A,B,label}=perRange(),all=per.t==='all',inR=d=>d>=A&&d<=B,rows=[],BC=B>=today()?'9999-99-99':B;   // BC: tope del «Monto disponible». En el periodo actual (o futuros) cuenta todo lo registrado, aunque tenga fecha posterior; en periodos ya pasados, hasta su último día
   loans.forEach(l=>{
