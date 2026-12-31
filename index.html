@@ -1407,16 +1407,16 @@ const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:0;
 // «Por cobrar» de un periodo: las cuotas sin pagar con fecha en él. Lo que no se pagó en un periodo ya terminado pasa al periodo actual (el que incluye hoy), para no perder el rastro.
 const pxIn=(c,A,B)=>{const t=today();return c.k!=='ok'&&(c.date>=A&&c.date<=B?B>=t:(t>=A&&t<=B&&c.date<A))};
 function perCalc(){
-  const {A,B,label}=perRange(),all=per.t==='all',inR=d=>d>=A&&d<=B,rows=[];
+  const {A,B,label}=perRange(),all=per.t==='all',inR=d=>d>=A&&d<=B,rows=[],BC=B>=today()?'9999-99-99':B;   // BC: tope del «Monto disponible». En el periodo actual (o futuros) cuenta todo lo registrado, aunque tenga fecha posterior; en periodos ya pasados, hasta su último día
   loans.forEach(l=>{
     const T=l.totalAmount,I=T-l.principal,g=pp(l)/100,ratio=T>0?l.principal/T:1,s=st(l);
-    const r={l,lentAll:inR(l.startDate)?l.principal:0,lent:all?(s.label!=='paid'?l.principal:0):(inR(l.startDate)?l.principal:0),started:inR(l.startDate)?1:0,cobCap:0,cobInt:0,cumCap:0,cumInt:0,pays:[],cumLent:l.startDate<=B?l.principal:0,pxRest:0,pxCap:0,pxInt:0,n:0,cl:[],cn:0};
+    const r={l,lentAll:inR(l.startDate)?l.principal:0,lent:all?(s.label!=='paid'?l.principal:0):(inR(l.startDate)?l.principal:0),started:inR(l.startDate)?1:0,cobCap:0,cobInt:0,cumCap:0,cumInt:0,pays:[],cumLent:l.startDate<=BC?l.principal:0,pxRest:0,pxCap:0,pxInt:0,n:0,cl:[],cn:0};
     let cum=0;
     (l.payments||[]).slice().sort(byDate).forEach(p=>{
       let ii,cp;
       if(p.kind==='interes'){ii=Number(p.amount);cp=0}
       else{const a=Math.min(T,cum);cum+=Number(p.amount);const b=Math.min(T,cum);ii=T>0?(b-a)*I/T:0;cp=(b-a)-ii}
-      if(p.date<=B){r.cumInt+=ii;r.cumCap+=cp;r.pays.push({date:p.date,ii,cp})}
+      if(p.date<=BC){r.cumInt+=ii;r.cumCap+=cp;r.pays.push({date:p.date,ii,cp})}
       if(inR(p.date)){r.cobInt+=ii;r.cobCap+=cp;r.cn++}
     });
     const SC=sched(l),xI={};SC.forEach(c=>{if(c.np&&c.npTo)xI[c.npTo]=(xI[c.npTo]||0)+c.npAdd});   // interés que «No pagó» sumó a otra cuota
@@ -1427,7 +1427,7 @@ function perCalc(){
   const sum=k=>rows.reduce((a,r)=>a+r[k],0),W=wal().E.filter(e=>inR(e.date));
   const V={1:sum('lent'),3:capOnly?sum('pxCap'):sum('pxRest'),5:capOnly?sum('cobCap'):sum('cobInt'),6:capOnly?sum('pxCap')+sum('cobCap'):sum('pxInt'),
     7:W.filter(e=>wd[e.id]).reduce((a,e)=>a+e.g,0),8:sum('pxG'),9:W.filter(e=>!wd[e.id]).reduce((a,e)=>a+e.g,0),10:sum('started'),11:sum('cobCap')+sum('cobInt')};
-  ensureCaps();const apList=caps.filter(x=>x.date<=B),retList=rets.filter(x=>x.date<=B),gOut=wal().E.filter(e=>wd[e.id]&&wd[e.id].mode!=='inv'&&wd[e.id].date<=B);   // ganancia retirada: sale del monto disponible; la invertida se queda   // el monto disponible es acumulado: todo lo que haya hasta el final del periodo
+  ensureCaps();const apList=caps.filter(x=>x.date<=BC),retList=rets.filter(x=>x.date<=BC),gOut=wal().E.filter(e=>wd[e.id]&&wd[e.id].mode!=='inv'&&wd[e.id].date<=BC);   // ganancia retirada: sale del monto disponible; la invertida se queda   // el monto disponible es acumulado: todo lo que haya hasta el final del periodo
   if(capOnly)V[5]=apList.reduce((a,x)=>a+Number(x.amount),0)+sum('cumCap')+sum('cumInt')-sum('cumLent')-retList.reduce((a,x)=>a+Number(x.amount),0)-gOut.reduce((a,e)=>a+e.g,0);   // Capital = ingresado + cuotas cobradas (capital + interés) − prestado
   const sfx=all?'':' · '+label;
   const lab={1:'Monto Prestado',3:capOnly?'Capital por cobrar':'Por cobrar',5:capOnly?'Monto disponible':'Interés ganado',6:capOnly?'Capital del periodo (cobrado + por cobrar)':'Interés proyectado',
@@ -1520,7 +1520,7 @@ function kpiCap(){                   // detalle de la casilla "Capital": aportes
   const C=perCalc(),R=C.rows,cob=R.filter(r=>r.cumCap+r.cumInt>0.5),len=R.filter(r=>r.cumLent>0.5),ap=C.apList;
   const si=ap.reduce((a,x)=>a+Number(x.amount),0),sc=cob.reduce((a,r)=>a+r.cumCap+r.cumInt,0),sl=len.reduce((a,r)=>a+r.cumLent,0),sr=C.retList.reduce((a,x)=>a+Number(x.amount),0),sg=C.gOut.reduce((a,e)=>a+e.g,0),tot=si+sc-sl-sr-sg;
   $('wdt').textContent='Monto disponible'+(C.all?'':' · '+C.label);
-  $('wds').innerHTML=`${C.all?'Todo el tiempo.':C.label+'.'} Monto disponible acumulado hasta el final del periodo = capital ingresado + cuotas cobradas (con interés) − préstamos entregados − retiros (incluye la ganancia retirada; la ganancia invertida se queda).<br>Total <b>${cop(tot)}</b>`;
+  $('wds').innerHTML=`${C.all?'Todo el tiempo.':C.label+'.'} Monto disponible acumulado (en el periodo actual incluye todo lo registrado hasta hoy y préstamos con fecha posterior; en periodos pasados, hasta su último día) = capital ingresado + cuotas cobradas (con interés) − préstamos entregados − retiros (incluye la ganancia retirada; la ganancia invertida se queda).<br>Total <b>${cop(tot)}</b>`;
   const sec=(t,v,sign,body)=>{const shut=!CSO.has(t);   // cada bloque se puede ocultar o ver con su flechita
     return `<div class="sp" style="margin:12px 0 6px;padding:6px 10px;background:${sign>0?'#dcfce7':'#fee2e2'};border-radius:8px;cursor:pointer" onclick="capTog(this.dataset.t)" data-t="${esc(t)}"><b>${shut?'▸':'▾'} ${t}</b><b>${sign>0?'+':'−'}${cop(v)}</b></div>`+(shut?'':(body||'<p class="sm">Nada en este periodo.</p>'))};
   const card=(n,v,sub)=>`<div class="card" style="margin-bottom:6px"><div class="sp"><b>${esc(n)}</b><b>${cop(v)}</b></div><div class="sm">${esc(sub)}</div></div>`;
