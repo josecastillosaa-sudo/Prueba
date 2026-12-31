@@ -1420,28 +1420,43 @@ const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:0;
 // «Por cobrar» de un periodo: las cuotas sin pagar con fecha en él. Lo que no se pagó en un periodo ya terminado pasa al periodo actual (el que incluye hoy), para no perder el rastro.
 const pxIn=(c,A,B)=>{const t=today();return c.k!=='ok'&&(c.date>=A&&c.date<=B?B>=t:(t>=A&&t<=B&&c.date<A))};
 /* ---------- Cuadre: Cuotas cobradas − Monto Prestado − Mi ganancia cobrada  vs  Monto disponible ---------- */
-function cuadre(){
+let CUO=new Set();
+function cuTog(k){CUO.has(k)?CUO.delete(k):CUO.add(k);cuadre(1)}
+function cuadre(keep){
+  if(!keep)CUO=new Set();
   const o=capOnly;capOnly=false;let C,C2;try{C=perCalc();C2=perCalcCap()}finally{capOnly=o}
-  const {A,B}=perRange(),BC=B>=today()?'9999-99-99':B,inR=d=>d>=A&&d<=B,E=wal().E,sm=(L,f)=>L.reduce((a,x)=>a+f(x),0);
-  const R=C.V[11]-C.V[1]-C.V[7],D=C2.V[5],diff=D-R;
+  const {A,B}=perRange(),BC=B>=today()?'9999-99-99':B,inR=d=>d>=A&&d<=B,E=wal().E,sm=(L,f)=>L.reduce((a,x)=>a+f(x),0),all=per.t==='all';
+  const V1=all?sm(loans,l=>l.principal):C.V[1];   // igual que la casilla «Monto Prestado» de la pantalla principal
+  const R=C.V[11]-V1-C.V[7],D=C2.V[5],diff=D-R;
   const cap=sm(C2.apList,x=>+x.amount),ret=sm(C2.retList,x=>+x.amount),cumIn=sm(C2.rows,r=>r.cumCap+r.cumInt),cumL=sm(C2.rows,r=>r.cumLent);
-  const before=sm(loans.filter(l=>l.startDate<A),l=>l.principal),after=sm(loans.filter(l=>l.startDate>B&&l.startDate<=BC),l=>l.principal),paidAll=(cumL-C.V[1])-before-after;
-  const inv=sm(E.filter(e=>inR(e.date)&&wd[e.id]&&wd[e.id].mode==='inv'),e=>e.g),retOther=sm(E.filter(e=>!inR(e.date)&&wd[e.id]&&wd[e.id].mode!=='inv'&&wd[e.id].date<=BC),e=>e.g),gr=gretSum(A,B);
-  const items=[['Capital que ingresaste (acumulado)',cap,'Suma al monto disponible, pero no está en la resta.'],
-    ['Retiros de capital',-ret,'Los registrados en el detalle del monto disponible.'],
-    ['Cuotas cobradas en otras fechas',cumIn-C.V[11],'Lo cobrado fuera de este periodo también cuenta en el monto disponible.'],
-    ['Préstamos entregados antes de este periodo',-before,'Ya se descontaron del monto disponible, pero no están en «Monto Prestado» de este periodo.'],
-    ['Préstamos con fecha posterior al periodo',-after,'En el periodo actual se descuentan todos los préstamos registrados, aunque tengan fecha futura.'],
-    ['Préstamos ya pagados (solo en «Todo»)',-paidAll,'La casilla «Monto Prestado» de «Todo» solo cuenta los préstamos activos.'],
-    ['Ganancia invertida',inv,'Está en «Mi ganancia cobrada», pero no sale del monto disponible: se queda en el negocio.'],
-    ['Ganancia retirada de pagos de otras fechas',-retOther,'Sale del monto disponible, pero «Mi ganancia cobrada» solo cuenta los pagos de este periodo.'],
-    ['Retiros de mi ganancia',-gr,'Restan de «Mi ganancia cobrada», pero no del monto disponible (esa ganancia ya había salido).']];
-  const res=diff-sm(items,x=>x[1]),ok=Math.abs(diff)<0.5,rows=items.filter(x=>Math.abs(x[1])>0.5);
-  const sg=v=>(v<0?'−':'+')+cop(Math.abs(v)),ln=(t,v,b)=>`<div class="sp" style="padding:4px 0${b?';font-weight:700;border-top:1px solid #cbd5e1;margin-top:4px':''}"><span>${t}</span><span>${v}</span></div>`;
+  const before=sm(loans.filter(l=>l.startDate<A),l=>l.principal),after=sm(loans.filter(l=>l.startDate>B&&l.startDate<=BC),l=>l.principal),paidAll=(cumL-V1)-before-after;
+  const eInv=E.filter(e=>inR(e.date)&&wd[e.id]&&wd[e.id].mode==='inv'),eRetO=E.filter(e=>!inR(e.date)&&wd[e.id]&&wd[e.id].mode!=='inv'&&wd[e.id].date<=BC),gL=gret.filter(x=>x.date>=A&&x.date<=B);
+  const inv=sm(eInv,e=>e.g),retOther=sm(eRetO,e=>e.g),gr=sm(gL,x=>+x.amount);
+  const pays=f=>loans.flatMap(l=>(l.payments||[]).filter(p=>f(p.date)).map(p=>({d:p.date,n:l.clientName,a:Number(p.amount)}))).sort((a,b)=>a.d<b.d?1:-1);
+  const L=(arr)=>arr.length?arr.map(x=>`<div class="sp sm" style="padding:3px 0;border-top:1px dashed #e2e8f0"><span>${x[0]}</span><b>${x[1]}</b></div>`).join(''):'<div class="sm">Nada en esta categoría.</div>';
+  const lo=(f)=>loans.filter(f).sort((a,b)=>a.startDate<b.startDate?1:-1).map(l=>[esc(l.startDate+' · '+l.clientName),cop(l.principal)]);
+  const items=[
+    ['Capital que ingresaste (acumulado)',cap,'Es el dinero tuyo que pusiste para prestar (casilla Monto disponible → «Ingresar capital»). Suma al monto disponible, pero no está en la resta.',L(C2.apList.slice().sort((a,b)=>a.date<b.date?1:-1).map(x=>[esc(x.date+(x.note?' · '+x.note:'')),cop(x.amount)]))],
+    ['Retiros de capital',-ret,'Dinero que sacaste del monto disponible y registraste como «Retiro» en el detalle de esa casilla. Baja el monto disponible.',L(C2.retList.slice().sort((a,b)=>a.date<b.date?1:-1).map(x=>[esc(x.date+(x.note?' · '+x.note:'')),cop(x.amount)]))],
+    ['Cuotas cobradas en otras fechas',cumIn-C.V[11],'Pagos recibidos fuera de este periodo. El monto disponible los cuenta todos, pero «Cuotas cobradas» solo los de este periodo.',L(pays(d=>d<=BC&&!inR(d)).map(x=>[esc(x.d+' · '+x.n),cop(x.a)]))],
+    ['Préstamos entregados antes de este periodo',-before,'Ya se descontaron del monto disponible, pero «Monto Prestado» de este periodo solo cuenta los prestados dentro de él.',L(lo(l=>l.startDate<A))],
+    ['Préstamos con fecha posterior al periodo',-after,'En el periodo actual se descuentan todos los préstamos registrados, aunque tengan fecha futura, porque ese dinero ya no lo tienes para prestar.',L(lo(l=>l.startDate>B&&l.startDate<=BC))],
+    ['Préstamos ya pagados',-paidAll,'Préstamos ya pagados que la casilla «Monto Prestado» no cuenta.',L(lo(l=>all&&st(l).label==='paid'))],
+    ['Ganancia invertida',inv,'Ganancia de pagos de este periodo que marcaste como «invertida». Está en «Mi ganancia cobrada», pero no sale del monto disponible: se queda en el negocio.',L(eInv.map(e=>[esc(e.date+' · '+e.name),cop(e.g)]))],
+    ['Ganancia retirada de pagos de otras fechas',-retOther,'Ganancia que marcaste como retirada y que viene de pagos de otro periodo. Sale del monto disponible, pero «Mi ganancia cobrada» solo cuenta los pagos de este periodo.',L(eRetO.map(e=>[esc(e.date+' · '+e.name),cop(e.g)]))],
+    ['Retiros de mi ganancia',-gr,'Retiros que registraste en «Mi ganancia cobrada → Retirar de mi ganancia». Restan de esa casilla, pero no del monto disponible (esa ganancia ya había salido).',L(gL.map(x=>[esc(x.date+(x.note?' · '+x.note:'')),cop(x.amount)]))]];
+  const res=diff-sm(items,x=>x[1]),ok=Math.abs(diff)<0.5,rows=items.map((x,i)=>[i,...x]).filter(x=>Math.abs(x[2])>0.5);
+  const sg=v=>(v<0?'−':'+')+cop(Math.abs(v));
+  const tops=[
+    ['t1','Cuotas cobradas (con interés)',cop(C.V[11]),'Todo lo que te pagaron en este periodo (capital + interés), según la fecha de cada pago.',L(pays(inR).map(x=>[esc(x.d+' · '+x.n),cop(x.a)]))],
+    ['t2','− Monto Prestado',cop(V1),all?'Todo el capital que has prestado (activos y pagados).':'Capital de los préstamos con fecha de inicio dentro de este periodo.',L(lo(l=>all||inR(l.startDate)))],
+    ['t3','− Mi ganancia cobrada',cop(C.V[7]),'Tu parte del interés de los pagos de este periodo que marcaste como retirados o invertidos, menos los retiros de tu ganancia.',L(E.filter(e=>inR(e.date)&&wd[e.id]).map(e=>[esc(e.date+' · '+e.name+(wd[e.id].mode==='inv'?' (invertida)':' (retirada)')),cop(e.g)]).concat(gL.map(x=>[esc(x.date+' · retiro de mi ganancia'),'−'+cop(x.amount)])))],
+    ['t4','Monto disponible',cop(D),'Capital ingresado + todo lo cobrado − todo lo prestado − retiros de capital − ganancia retirada.',`<div class="sp sm"><span>+ Capital ingresado</span><b>${cop(cap)}</b></div><div class="sp sm"><span>+ Cuotas cobradas (acumulado)</span><b>${cop(cumIn)}</b></div><div class="sp sm"><span>− Préstamos entregados (acumulado)</span><b>${cop(cumL)}</b></div><div class="sp sm"><span>− Retiros de capital</span><b>${cop(ret)}</b></div><div class="sp sm"><span>− Ganancia retirada</span><b>${cop(sm(C2.gOut,e=>e.g))}</b></div>`]];
+  const tl=(t,b)=>`<div onclick="cuTog('${t[0]}')" style="cursor:pointer;padding:4px 0${b?';font-weight:700;border-top:1px solid #cbd5e1;margin-top:4px':''}"><div class="sp"><span>${CUO.has(t[0])?'▾':'▸'} ${t[1]}</span><span>${t[2]}</span></div>${CUO.has(t[0])?`<div class="sm" style="margin:4px 0 4px 14px">${t[3]}${t[4]}</div>`:''}</div>`;
   $('wdt').textContent='🧮 Cuadre · '+C.label;
-  $('wds').innerHTML=`<div class="card" style="background:#f8fafc">${ln('Cuotas cobradas (con interés)',cop(C.V[11]))}${ln('− Monto Prestado',cop(C.V[1]))}${ln('− Mi ganancia cobrada',cop(C.V[7]))}${ln('= Resta',cop(R),1)}${ln('Monto disponible',cop(D))}${ln('Diferencia (disponible − resta)',(Math.abs(diff)<0.5?'$0':sg(diff)),1)}</div>
+  $('wds').innerHTML=`<div class="card" style="background:#f8fafc"><div class="sm" style="margin-bottom:4px">Toca cualquier línea para ver de dónde sale.</div>${tl(tops[0])}${tl(tops[1])}${tl(tops[2])}<div class="sp" style="padding:4px 0;font-weight:700;border-top:1px solid #cbd5e1;margin-top:4px"><span>= Resta</span><span>${R<0?'−':''}${cop(Math.abs(R))}</span></div>${tl(tops[3])}<div class="sp" style="padding:4px 0;font-weight:700;border-top:1px solid #cbd5e1;margin-top:4px"><span>Diferencia (disponible − resta)</span><span>${Math.abs(diff)<0.5?'$0':sg(diff)}</span></div></div>
     <div class="card" style="margin-top:8px;background:${ok?'#d1fae5':Math.abs(res)<0.5?'#fef3c7':'#fee2e2'};font-weight:700">${ok?'✔ Cuadra: no hay diferencias en este periodo.':Math.abs(res)<0.5?'La diferencia de '+cop(Math.abs(diff))+' está explicada abajo; las casillas están correctas.':'⚠ Quedan '+cop(Math.abs(res))+' sin explicar: avísame para revisarlo.'}</div>`;
-  $('wdl').innerHTML=(ok?'':'<div class="sm" style="margin:8px 0 4px"><b>Por qué hay diferencia</b> (cada línea suma o resta a la resta hasta llegar al monto disponible):</div>'+rows.map(x=>`<div class="card" style="margin-bottom:6px"><div class="sp"><b>${x[0]}</b><b style="color:${x[1]<0?'#dc2626':'#059669'}">${sg(x[1])}</b></div><div class="sm">${x[2]}</div></div>`).join('')+(Math.abs(res)>=0.5?`<div class="card" style="margin-bottom:6px;background:#fee2e2"><div class="sp"><b>Sin explicar</b><b>${sg(res)}</b></div></div>`:''));
+  $('wdl').innerHTML=(ok?'':'<div class="sm" style="margin:8px 0 4px"><b>Por qué hay diferencia</b> (toca cada línea para ver de dónde sale):</div>'+rows.map(x=>{const k='i'+x[0],op=CUO.has(k);return `<div class="card" style="margin-bottom:6px;cursor:pointer" onclick="cuTog('${k}')"><div class="sp"><b>${op?'▾':'▸'} ${x[1]}</b><b style="color:${x[2]<0?'#dc2626':'#059669'}">${sg(x[2])}</b></div><div class="sm">${x[3]}</div>${op?`<div style="margin-top:6px">${x[4]}</div>`:''}</div>`}).join('')+(Math.abs(res)>=0.5?`<div class="card" style="margin-bottom:6px;background:#fee2e2"><div class="sp"><b>Sin explicar</b><b>${sg(res)}</b></div></div>`:''));
   open_('mWd');
 }
 function perCalc(){
