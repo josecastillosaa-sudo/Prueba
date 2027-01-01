@@ -1457,6 +1457,31 @@ function cuadre(keep){
   $('wds').innerHTML=`<div class="card" style="background:#f8fafc"><div class="sm" style="margin-bottom:4px">Toca cualquier línea para ver de dónde sale.</div>${tl(tops[0])}${tl(tops[1])}${tl(tops[2])}<div class="sp" style="padding:4px 0;font-weight:700;border-top:1px solid #cbd5e1;margin-top:4px"><span>= Resta</span><span>${R<0?'−':''}${cop(Math.abs(R))}</span></div>${tl(tops[3])}<div class="sp" style="padding:4px 0;font-weight:700;border-top:1px solid #cbd5e1;margin-top:4px"><span>Diferencia (disponible − resta)</span><span>${Math.abs(diff)<0.5?'$0':sg(diff)}</span></div></div>
     <div class="card" style="margin-top:8px;background:${ok?'#d1fae5':Math.abs(res)<0.5?'#fef3c7':'#fee2e2'};font-weight:700">${ok?'✔ Cuadra: no hay diferencias en este periodo.':Math.abs(res)<0.5?'La diferencia de '+cop(Math.abs(diff))+' está explicada abajo; las casillas están correctas.':'⚠ Quedan '+cop(Math.abs(res))+' sin explicar: avísame para revisarlo.'}</div>`;
   $('wdl').innerHTML=(ok?'':'<div class="sm" style="margin:8px 0 4px"><b>Por qué hay diferencia</b> (toca cada línea para ver de dónde sale):</div>'+rows.map(x=>{const k='i'+x[0],op=CUO.has(k);return `<div class="card" style="margin-bottom:6px;cursor:pointer" onclick="cuTog('${k}')"><div class="sp"><b>${op?'▾':'▸'} ${x[1]}</b><b style="color:${x[2]<0?'#dc2626':'#059669'}">${sg(x[2])}</b></div><div class="sm">${x[3]}</div>${op?`<div style="margin-top:6px">${x[4]}</div>`:''}</div>`}).join('')+(Math.abs(res)>=0.5?`<div class="card" style="margin-bottom:6px;background:#fee2e2"><div class="sp"><b>Sin explicar</b><b>${sg(res)}</b></div></div>`:''));
+  // ---------- Balance general: todo lo que has puesto y ganado = dónde está hoy ----------
+  const LB=loans.filter(l=>l.startDate<=BC),pact=sm(LB,l=>l.totalAmount-l.principal),conInt=cumL+pact,pendI=conInt-cumIn,cumInt=sm(C2.rows,r=>r.cumInt),cumCap=sm(C2.rows,r=>r.cumCap),capOut=cumL-cumCap,gO=sm(C2.gOut,e=>e.g);
+  const open0=BC==='9999-99-99',card=open0?sm(loans.filter(l=>st(l).label!=='paid'),l=>st(l).rem):null,adj=open0?card-pendI:0;
+  const eB=E.filter(e=>e.date<=BC),gGen=sm(eB,e=>e.g),gInv=sm(eB.filter(e=>wd[e.id]&&wd[e.id].mode==='inv'),e=>e.g),gPend=gGen-sm(eB.filter(e=>wd[e.id]),e=>e.g);
+  const F=cap+cumInt,U=D+capOut+ret+gO,bd=F-U,rl=(t,v)=>`<div class="sp sm" style="padding:3px 0;border-top:1px dashed #e2e8f0"><span>${t}</span><b>${v}</b></div>`;
+  const bl=(k,t,v,d,strong)=>`<div onclick="cuTog('${k}')" style="cursor:pointer;padding:5px 0${strong?';font-weight:700;border-top:1px solid #cbd5e1;margin-top:4px':''}"><div class="sp"><span>${CUO.has(k)?'▾':'▸'} ${t}</span><span>${v}</span></div>${CUO.has(k)?`<div class="sm" style="margin:4px 0 4px 14px">${d}</div>`:''}</div>`;
+  const perL=f=>L(C2.rows.map(r=>[esc(r.l.clientName+' · '+r.l.startDate),cop(f(r))]).filter((x,i)=>Math.abs(f(C2.rows[i]))>0.5));
+  const bal=`<div class="card" style="margin-top:10px;background:#f8fafc"><b>⚖️ Balance general${all?'':' (acumulado al final del periodo)'}</b>
+    <div class="sm" style="margin:6px 0 2px"><b>1. Monto prestado con interés</b></div>
+    ${bl('b1','Capital prestado',cop(cumL),'Todo el capital de los préstamos entregados hasta esta fecha.'+perL(r=>r.cumLent))}
+    ${bl('b2','+ Interés pactado',cop(pact),'Interés total acordado en esos préstamos (total a pagar − capital).'+L(LB.map(l=>[esc(l.clientName+' · '+l.startDate),cop(l.totalAmount-l.principal)])))}
+    ${bl('b3','= Prestado con interés',cop(conInt),'Lo que en total te deben pagar esos préstamos.',1)}
+    ${bl('b4','− Cuotas cobradas',cop(cumIn),'Todo lo que ya te han pagado (capital + interés).'+L(pays(d=>d<=BC).map(x=>[esc(x.d+' · '+x.n),cop(x.a)])))}
+    ${bl('b5','= Por cobrar',cop(pendI),'Lo que todavía falta por cobrar de esos préstamos.'+(Math.abs(adj)>0.5?'<br>La casilla «Por cobrar» muestra '+cop(card)+'. La diferencia de '+sg(adj)+' viene de los pagos de solo interés (no reducen la deuda, así que el interés pactado sigue pendiente) y de los intereses por días de atraso o cuotas extra que se suman al valor pactado.':'<br>Coincide con la casilla «Por cobrar».'),1)}
+    <div class="sm" style="margin:10px 0 2px"><b>2. De dónde viene tu dinero y dónde está</b></div>
+    ${bl('b6','Capital que ingresaste',cop(cap),'Dinero tuyo que pusiste para prestar.')}
+    ${bl('b7','+ Interés cobrado',cop(cumInt),'Todo el interés que ya cobraste (parte de las cuotas más pagos de solo interés).'+rl('Mi ganancia generada',cop(gGen))+rl('· ya retirada',cop(gO))+rl('· invertida',cop(gInv))+rl('· pendiente por retirar',cop(gPend))+rl('Parte del interés para el capital',cop(cumInt-gGen))+perL(r=>r.cumInt))}
+    ${bl('b8','= Total que has puesto y ganado',cop(F),'Capital ingresado + interés cobrado.',1)}
+    ${bl('b9','Monto disponible',cop(D),'Efectivo que tienes para prestar. Incluye la ganancia que aún no retiras y la invertida.')}
+    ${bl('b10','+ Capital prestado por cobrar',cop(capOut),'Parte de lo prestado que todavía no te devuelven (capital de las cuotas pendientes).'+perL(r=>r.cumLent-r.cumCap))}
+    ${bl('b11','+ Retiros de capital',cop(ret),'Dinero que sacaste del monto disponible.')}
+    ${bl('b12','+ Ganancia retirada',cop(gO),'Tu ganancia que marcaste como retirada.')}
+    ${bl('b13','= Total donde está',cop(U),'Monto disponible + capital por cobrar + retiros + ganancia retirada.',1)}
+    <div class="card" style="margin-top:8px;font-weight:700;background:${Math.abs(bd)<0.5?'#d1fae5':'#fee2e2'}">${Math.abs(bd)<0.5?'✔ Balanceado: '+cop(F)+' = '+cop(U):'⚠ No balancea: diferencia de '+cop(Math.abs(bd))+'. Avísame para revisarlo.'}</div></div>`;
+  $('wdl').innerHTML+=bal;
   open_('mWd');
 }
 function perCalc(){
