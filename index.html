@@ -444,7 +444,7 @@ function alloc(l){
     const chain=q===pq+1;run=chain?run+1:1;const add=run*intPer(l,q,b0);pq=q;pAdd=add;npAdd[q]=add;
     if(q<amt.length){npL.push(q);npApply(q)}else{late.push(q);pend[q+1]=(pend[q+1]||0)+add}});   // cuotas que nacen de abonos/intereses (extras)
   (l.payments||[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(p=>{
-    const open=i=>amt[i]-cov[i]>0.5;
+    const open=i=>amt[i]-cov[i]>0.5&&!npL.includes(i);   // una cuota «No pagó» queda anulada: los pagos no se le aplican
     if(p.pin&&p.pin.length){               // abono fijado a cuotas concretas: no lo mueven los demás abonos
       const rec=map[p.id]={f:p.pin[0].n-1,tail:p.pin.slice(1).map(e=>e.n-1),parts:{},sur:0,short:0,pinned:true};
       p.pin.forEach((e,k)=>{const s=e.n-1;if(s<0||s>=amt.length)return;const x=Math.min(e.a,Math.max(0,amt[s]-cov[s]));cov[s]+=x;rec.parts[s]=(rec.parts[s]||0)+x;
@@ -483,13 +483,13 @@ function alloc(l){
       mora[f]={days,dd,I:I0,val};amt[f]=val;org[f]=val;mkc(moved);
     }
   }
-    return{amt,cov,map,org,ipay,int,split,sto,np,npTo,npAdd,mora};
+    return{amt,cov,map,org,ipay,int,split,sto,np,npTo,npAdd,mora,nv:Object.keys(np).reduce((a,q)=>a+amt[q]-cov[q],0)};   // nv: valor de las cuotas «No pagó» (anuladas: su interés pasó a la siguiente y su valor a una cuota nueva)
 }
 const tot=l=>alloc(l).amt.length;
 function st(l){
   const ps=l.payments||[],io=ps.filter(p=>p.kind==='interes'),paid=ps.filter(p=>p.kind!=='interes').reduce((a,p)=>a+Number(p.amount),0),
     ixp=io.reduce((a,p)=>a+Number(p.amount),0),k=io.length,
-    plus=Math.max(0,Math.round(alloc(l).amt.reduce((a,x)=>a+x,0)-l.totalAmount)),   // lo que se suma por «No pagó» (intereses + cuotas nuevas)
+    plus=Math.max(0,Math.round((z=>z.amt.reduce((a,x)=>a+x,0)-z.nv-l.totalAmount)(alloc(l)))),   // lo que se suma por «No pagó» (intereses + cuotas nuevas)
     rem=Math.max(0,l.totalAmount+plus-paid);
   let label='active',next=null,due=0;
   if(rem<=0) label='paid';
@@ -500,7 +500,7 @@ function st(l){
 function sched(l){
   const {amt,cov,org,ipay,int,split,sto,np,npTo,npAdd,mora}=alloc(l);
   return amt.map((a,i)=>{
-    const need=Math.max(0,a-cov[i]),date=dueDate(l,i+1),ok=need<=0.5,o=(l.payments||[]).some(p=>p.man===i+1);
+    const need=np[i]?0:Math.max(0,a-cov[i]),date=dueDate(l,i+1),ok=need<=0.5&&!np[i],o=(l.payments||[]).some(p=>p.man===i+1);
     const k=ok?'ok':(np[i]||date<today()?'late':'pend');
     return{n:i+1,date,amt:org[i],rest:need,k,part:ok?0:cov[i],def:false,orig:date,ip:ipay[i],int:int[i],split:split[i],splitTo:sto[i]||0,np:!!np[i],npTo:npTo[i]||0,npAdd:npAdd[i]||0,extra:i>=l.installments,man:o,mora:mora[i]||null,ival:lateOf(l)>0?intPer(l,i):0};
   });
@@ -1418,7 +1418,8 @@ function perUI(){
 }
 const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:0;
 // «Por cobrar» de un periodo: las cuotas sin pagar con fecha en él. Lo que no se pagó en un periodo ya terminado pasa al periodo actual (el que incluye hoy), para no perder el rastro.
-const pxIn=(c,A,B)=>{const t=today();return c.k!=='ok'&&(c.date>=A&&c.date<=B?B>=t:(t>=A&&t<=B&&c.date<A))};
+const pxIn=(c,A,B)=>{const t=today();return c.k!=='ok'&&!c.np&&(   // una cuota «No pagó» no se cobra en el periodo: su interés ya se sumó a la siguiente y su valor pasa a la cuota nueva del final
+    c.date>=A&&c.date<=B?B>=t:(t>=A&&t<=B&&c.date<A))};
 /* ---------- Cuadre: Cuotas cobradas − Monto Prestado − Mi ganancia cobrada  vs  Monto disponible ---------- */
 let CUO=new Set();
 function cuTog(k){CUO.has(k)?CUO.delete(k):CUO.add(k);cuadre(1)}
